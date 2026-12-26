@@ -9,17 +9,20 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -27,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import com.kevinxu.rimlight.data.model.Chart
 import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.GameVersion
+import com.kevinxu.rimlight.data.model.Goal
 import com.kevinxu.rimlight.data.model.LevelLabels
+import com.kevinxu.rimlight.data.model.PlateSet
 import com.kevinxu.rimlight.data.model.Record
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.local.AppSettings
@@ -58,20 +63,28 @@ enum class ProgressMark(val label: String, internal val scale: Float) {
     }
 }
 
-/** Version shown on the version progress page: the last one picked, or the newest with songs. */
-fun selectedVersion(settings: AppSettings, library: SongLibrary?): GameVersion {
-    GameVersion.of(settings.lastVersionQuery)?.let { return it }
+/** Versions shown on the version progress page: the last ones picked, or the newest with songs. */
+fun selectedPlates(settings: AppSettings, library: SongLibrary?): PlateSet {
+    PlateSet.of(settings.lastVersionQuery)?.let { return it }
     val present = library?.songs.orEmpty().mapTo(mutableSetOf()) { it.version }
-    return GameVersion.entries.lastOrNull { it.title in present } ?: GameVersion.entries.last()
+    return PlateSet.of(GameVersion.entries.lastOrNull { it.title in present } ?: GameVersion.entries.last())
 }
 
 fun selectedLevel(settings: AppSettings): String = settings.lastLevelQuery.takeIf { it in LevelLabels } ?: "13+"
 
-fun versionEntries(library: SongLibrary?, player: PlayerState?, version: GameVersion, difficulty: Difficulty): List<ProgressEntry> =
+fun versionEntries(library: SongLibrary?, player: PlayerState?, versions: List<GameVersion>, difficulty: Difficulty): List<ProgressEntry> =
     library?.songs.orEmpty()
-        .filter { it.version == version.title && !it.isUtage }
+        .filter { !it.isUtage && GameVersion.of(it.version) in versions }
         .mapNotNull { song -> song.chart(difficulty)?.let { ProgressEntry(song, it, player?.record(song.id, it.index)) } }
         .sortedByDescending { it.chart.ds }
+
+/** All the charts that count for the plates of [set]. */
+fun plateEntries(library: SongLibrary?, player: PlayerState?, set: PlateSet): List<ProgressEntry> =
+    library?.songs.orEmpty()
+        .filter { GameVersion.of(it.version) in set.versions }
+        .flatMap { song ->
+            song.charts.filter { set.isCounted(song, it) }.map { ProgressEntry(song, it, player?.record(song.id, it.index)) }
+        }
 
 fun levelEntries(library: SongLibrary?, player: PlayerState?, level: String): List<ProgressEntry> =
     library?.songs.orEmpty()
@@ -81,62 +94,50 @@ fun levelEntries(library: SongLibrary?, player: PlayerState?, level: String): Li
         }
         .sortedByDescending { it.chart.ds }
 
-/** How many of [entries] are played and how many meet each plate requirement. */
+/** How many of [entries] are played and how many have each of the results that matter. */
 @Composable
-fun Milestones(entries: List<ProgressEntry>, versionPlates: Boolean) {
-    val records = entries.mapNotNull { it.record }
-    val rows = listOf(
-        (if (versionPlates) "将" else null) to "SSS" to records.count { it.achievements >= 100.0 },
-        (if (versionPlates) "极" else null) to "FC" to records.count { it.comboLabel != null },
-        (if (versionPlates) "神" else null) to "AP" to records.count { it.isAllPerfect },
-        (if (versionPlates) "舞舞" else null) to "FDX" to records.count { it.fs == "fsd" || it.fs == "fsdp" },
-    )
+fun Milestones(entries: List<ProgressEntry>, onOpen: (Goal) -> Unit) {
     val total = entries.size
-    val outer = Modifier.fillMaxWidth().padding(horizontal = PageMargin)
+    val goals = remember(entries) { LEVEL_GOALS.map { goal -> goal to entries.count { goal.isMetBy(it.record) } } }
     if (isWide()) {
-        Row(outer.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            MilestoneColumn(null, "已玩", records.size, total)
-            rows.forEach { (names, count) -> MilestoneColumn(names.first, names.second, count, total) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            goals.forEach { (goal, count) ->
+                Column(Modifier.weight(1f).clickableNoRipple { onOpen(goal) }) {
+                    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MilestoneName(goal, Modifier.weight(1f))
+                        MilestoneCount(count, total)
+                    }
+                    MilestoneGauge(count, total)
+                }
+            }
         }
     } else {
-        Column(outer.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            MilestoneRow(null, "已玩", records.size, total)
-            rows.forEach { (names, count) -> MilestoneRow(names.first, names.second, count, total) }
+        Column(Modifier.padding(top = 14.dp)) {
+            goals.forEach { (goal, count) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(goal) }.height(40.dp).padding(horizontal = PageMargin),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MilestoneName(goal, Modifier.width(56.dp))
+                    MilestoneGauge(count, total, Modifier.weight(1f))
+                    Box(Modifier.width(88.dp).padding(end = 8.dp), contentAlignment = Alignment.CenterEnd) { MilestoneCount(count, total) }
+                    Chevron()
+                }
+            }
         }
     }
 }
 
-@Composable
-private fun RowScope.MilestoneColumn(plate: String?, requirement: String, count: Int, total: Int) {
-    Column(Modifier.weight(1f)) {
-        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MilestoneName(plate, requirement, Modifier.weight(1f))
-            MilestoneCount(count, total)
-        }
-        MilestoneGauge(count, total)
-    }
-}
+private val LEVEL_GOALS = listOf(Goal.Played, Goal.Sss, Goal.FullCombo, Goal.AllPerfect, Goal.FullSyncDx)
 
 @Composable
-private fun MilestoneRow(plate: String?, requirement: String, count: Int, total: Int) {
-    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-        MilestoneName(plate, requirement, Modifier.width(84.dp))
-        MilestoneGauge(count, total, Modifier.weight(1f))
-        Box(Modifier.width(84.dp), contentAlignment = Alignment.CenterEnd) { MilestoneCount(count, total) }
-    }
+private fun MilestoneName(goal: Goal, modifier: Modifier) {
+    Text(goal.requirement, fontSize = 15.sp, color = Mai.palette.ink, maxLines = 1, modifier = modifier)
 }
 
+/** [count] out of [total]. */
 @Composable
-private fun MilestoneName(plate: String?, requirement: String, modifier: Modifier) {
-    val p = Mai.palette
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (plate != null) Text(plate, fontSize = 15.sp, color = p.ink, maxLines = 1)
-        Text(requirement, fontSize = if (plate != null) 13.sp else 15.sp, color = if (plate != null) p.sub else p.ink, maxLines = 1)
-    }
-}
-
-@Composable
-private fun MilestoneCount(count: Int, total: Int) {
+internal fun MilestoneCount(count: Int, total: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Num("$count", 17.sp)
         Num(" / $total", 13.sp, color = Mai.palette.sub)

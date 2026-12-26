@@ -1,6 +1,8 @@
 package com.kevinxu.rimlight.ui.navigation
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.kevinxu.rimlight.data.model.Goal
+import com.kevinxu.rimlight.data.model.PlateSet
 import com.kevinxu.rimlight.data.model.Shortfall
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavBackStack
@@ -23,6 +25,8 @@ sealed interface Route : NavKey {
     @Serializable data object FinaleConverter : Route
     @Serializable data object VersionProgress : Route
     @Serializable data object LevelProgress : Route
+    @Serializable data class Plate(val set: PlateSet, val goal: Goal) : Route
+    @Serializable data class Level(val level: String, val goal: Goal) : Route
     @Serializable data object RandomPick : Route
     @Serializable data object Looks : Route
     @Serializable data object About : Route

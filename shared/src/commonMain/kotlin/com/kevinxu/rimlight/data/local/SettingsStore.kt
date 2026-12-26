@@ -58,7 +58,7 @@ data class AppSettings(
     @Transient val token: String? = null,
     val accounts: List<SavedAccount> = emptyList(),
     val lastLevelQuery: String = "13+",
-    /** Title of the version last viewed in the progress screen; blank = the newest one. */
+    /** Which [com.kevinxu.rimlight.data.model.PlateSet] was last viewed in the progress screen; blank = the newest one. */
     val lastVersionQuery: String = "",
     val lastVersionDifficulty: Int = 3,
     val pickRules: PickRules = PickRules(),

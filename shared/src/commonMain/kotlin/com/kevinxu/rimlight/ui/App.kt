@@ -53,6 +53,8 @@ import com.kevinxu.rimlight.ui.components.Toaster
 import com.kevinxu.rimlight.ui.theme.AppTheme
 import com.kevinxu.rimlight.ui.tools.FinaleConverterScreen
 import com.kevinxu.rimlight.ui.tools.LevelProgressScreen
+import com.kevinxu.rimlight.ui.tools.LevelScreen
+import com.kevinxu.rimlight.ui.tools.PlateScreen
 import com.kevinxu.rimlight.ui.tools.RandomPickScreen
 import com.kevinxu.rimlight.ui.tools.RatingCalculatorScreen
 import com.kevinxu.rimlight.ui.tools.VersionProgressScreen
@@ -157,6 +159,8 @@ private fun AppNavHost() {
             entry<Route.FinaleConverter>(swipeDismiss = swipeBack) { FinaleConverterScreen() }
             entry<Route.VersionProgress>(swipeDismiss = swipeBack) { VersionProgressScreen() }
             entry<Route.LevelProgress>(swipeDismiss = swipeBack) { LevelProgressScreen() }
+            entry<Route.Plate>(swipeDismiss = swipeBack) { PlateScreen(it.set, it.goal) }
+            entry<Route.Level>(swipeDismiss = swipeBack) { LevelScreen(it.level, it.goal) }
             entry<Route.RandomPick>(swipeDismiss = swipeBack) { RandomPickScreen() }
             entry<Route.Looks>(swipeDismiss = swipeBack) { LooksScreen() }
             entry<Route.About>(swipeDismiss = swipeBack) { AboutScreen() }

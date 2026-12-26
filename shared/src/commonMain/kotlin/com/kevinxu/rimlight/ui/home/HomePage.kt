@@ -35,7 +35,6 @@ import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Analysis
 import com.kevinxu.rimlight.data.model.Best50
 import com.kevinxu.rimlight.data.model.DayOfGains
-import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.GOAL_SIZE
 import com.kevinxu.rimlight.data.model.GameVersion
 import com.kevinxu.rimlight.data.model.PatternForm
@@ -53,12 +52,11 @@ import com.kevinxu.rimlight.ui.scores.rememberBest50
 import com.kevinxu.rimlight.ui.scores.rememberSyncAction
 import com.kevinxu.rimlight.ui.settings.formatTime
 import com.kevinxu.rimlight.ui.theme.Mai
-import com.kevinxu.rimlight.ui.tools.ProgressEntry
 import com.kevinxu.rimlight.ui.tools.RandomPickPane
 import com.kevinxu.rimlight.ui.tools.levelEntries
+import com.kevinxu.rimlight.ui.tools.plateEntries
 import com.kevinxu.rimlight.ui.tools.selectedLevel
-import com.kevinxu.rimlight.ui.tools.selectedVersion
-import com.kevinxu.rimlight.ui.tools.versionEntries
+import com.kevinxu.rimlight.ui.tools.selectedPlates
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -460,29 +458,28 @@ private fun Progresses(color: Color, modifier: Modifier) {
     val library by graph.songs.library.collectAsStateWithLifecycle()
     val player by graph.player.player.collectAsStateWithLifecycle()
 
-    val version = remember(settings.lastVersionQuery, library) { selectedVersion(settings, library) }
-    val difficulty = Difficulty.fromLevelIndex(settings.lastVersionDifficulty)
+    val set = remember(settings.lastVersionQuery, library) { selectedPlates(settings, library) }
     val level = selectedLevel(settings)
-    val ofVersion = remember(library, player, version, difficulty) { versionEntries(library, player, version, difficulty) }
+    val ofSet = remember(library, player, set) { plateEntries(library, player, set) }
     val ofLevel = remember(library, player, level) { levelEntries(library, player, level) }
+    // The plate that is the closest.
+    val (goal, count) = remember(set, ofSet) { set.goals.map { goal -> goal to ofSet.count { goal.isMetBy(it.record) } }.maxBy { it.second } }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(PaneGap)) {
-        Progress("${version.shortTitle} ${difficulty.label}", ofVersion, color, Modifier.weight(1f)) { navigator.push(Route.VersionProgress) }
-        Progress("等级 $level", ofLevel, color, Modifier.weight(1f)) { navigator.push(Route.LevelProgress) }
+        Progress(set.titles(goal).first(), count, ofSet.size, color, Modifier.weight(1f)) { navigator.push(Route.VersionProgress) }
+        Progress("等级 $level 已玩", ofLevel.count { it.record != null }, ofLevel.size, color, Modifier.weight(1f)) { navigator.push(Route.LevelProgress) }
     }
 }
 
-/** How many of [entries] have been played. */
 @Composable
-private fun Progress(title: String, entries: List<ProgressEntry>, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun Progress(title: String, count: Int, total: Int, color: Color, modifier: Modifier, onClick: () -> Unit) {
     val p = Mai.palette
-    val played = entries.count { it.record != null }
     Pane(onClick, modifier) {
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
-            Num("$played", 28.sp)
-            Num(" / ${entries.size}", 14.sp, Modifier.padding(bottom = 4.dp), color = p.sub)
+            Num("$count", 28.sp)
+            Num(" / $total", 14.sp, Modifier.padding(bottom = 4.dp), color = p.sub)
         }
-        Ruler(played / entries.size.coerceAtLeast(1).toFloat(), color, Modifier.padding(top = 6.dp), marks = 22)
+        Ruler(count / total.coerceAtLeast(1).toFloat(), color, Modifier.padding(top = 6.dp), marks = 22)
     }
 }
 

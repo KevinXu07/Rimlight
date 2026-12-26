@@ -13,13 +13,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Difficulty
-import com.kevinxu.rimlight.data.model.GameVersion
 import com.kevinxu.rimlight.data.model.LevelLabels
+import com.kevinxu.rimlight.data.model.PlateSet
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 
-private val VersionsNewestFirst = GameVersion.entries.reversed()
+private val PlatesNewestFirst = PlateSet.entries.reversed()
 private val VersionTabs = Difficulty.standard.map { DifficultyTab(it) }
 
 @Composable
@@ -30,9 +30,10 @@ fun VersionProgressScreen() {
     val library by graph.songs.library.collectAsStateWithLifecycle()
     val player by graph.player.player.collectAsStateWithLifecycle()
 
-    val version = selectedVersion(settings, library)
+    val set = selectedPlates(settings, library)
     val difficulty = Difficulty.fromLevelIndex(settings.lastVersionDifficulty)
-    val entries = remember(library, player, version, difficulty) { versionEntries(library, player, version, difficulty) }
+    val counted = remember(library, player, set) { plateEntries(library, player, set) }
+    val entries = remember(library, player, set, difficulty) { versionEntries(library, player, set.versions, difficulty) }
     val groups = remember(entries) { entries.groupBy { it.chart.level } }
 
     var mark by rememberSaveable { mutableStateOf(ProgressMark.Grade) }
@@ -40,18 +41,23 @@ fun VersionProgressScreen() {
     val wide = isWide()
     val columns = tileColumns()
     SubPage("版本完成度", maxWidth = Dp.Infinity) {
-        item(key = "logo") {
-            Box(Modifier.fillMaxWidth().height(112.dp).padding(horizontal = PageMargin).padding(bottom = 14.dp), contentAlignment = Alignment.CenterStart) {
-                VersionLogo(version, Modifier.fillMaxHeight())
-            }
-        }
         item(key = "versions") {
-            Picker(VersionsNewestFirst.map { it.shortTitle }, VersionsNewestFirst.indexOf(version)) { index ->
-                graph.settings.update { it.copy(lastVersionQuery = VersionsNewestFirst[index].title) }
+            Box(Modifier.padding(top = 8.dp)) {
+                Picker(PlatesNewestFirst.map { it.label }, PlatesNewestFirst.indexOf(set)) { index ->
+                    graph.settings.update { it.copy(lastVersionQuery = PlatesNewestFirst[index].key) }
+                }
             }
         }
+        // The plates show what version it is, once there are some.
+        if (set.names.isEmpty()) {
+            item(key = "logo") {
+                VersionLogo(set.versions.first(), Modifier.padding(horizontal = PageMargin).padding(top = 14.dp).height(98.dp))
+            }
+        }
+        item(key = "plates-${set.name}") { Plates(set, counted) { navigator.push(Route.Plate(set, it)) } }
+        item(key = "title") { SectionTitle("全部谱面") }
         item(key = "difficulty") {
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 DifficultyTabs(
                     tabs = VersionTabs,
                     selected = difficulty.ordinal,
@@ -65,10 +71,9 @@ fun VersionProgressScreen() {
             item(key = "empty") { EmptyNote("这个版本没有 ${difficulty.label} 谱面") }
             return@SubPage
         }
-        item(key = "milestones") { Milestones(entries, versionPlates = true) }
-        if (!wide) item(key = "mark") { MarkPicker(mark, Modifier.padding(top = 18.dp)) { mark = it } }
+        if (!wide) item(key = "mark") { MarkPicker(mark, Modifier.padding(top = 14.dp)) { mark = it } }
         groups.forEach { (level, list) ->
-            progressGroup("${version.name}-${difficulty.name}-$level", level, list, columns, mark) {
+            progressGroup("${set.name}-${difficulty.name}-$level", level, list, columns, mark) {
                 navigator.push(Route.SongDetail(it.song.id, it.chart.index))
             }
         }
@@ -102,7 +107,7 @@ fun LevelProgressScreen() {
             item(key = "empty") { EmptyNote("没有 $level 的谱面") }
             return@SubPage
         }
-        item(key = "milestones") { Milestones(entries, versionPlates = false) }
+        item(key = "milestones") { Milestones(entries) { navigator.push(Route.Level(level, it)) } }
         item(key = "mark") { MarkPicker(mark, Modifier.padding(top = 18.dp)) { mark = it } }
         groups.forEach { (ds, list) ->
             progressGroup("$level-$ds", ds, list, columns, mark) {

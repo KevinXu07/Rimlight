@@ -17,7 +17,7 @@
 - **推分建议**：参考个人在相近拟合定数的成绩，列出最值得打的谱面、目标评级与总分涨幅
 - **弱点分析**：和同一张谱的其他玩家比，看你在各等级、各种配置上的强弱，列出没打出平时水平的谱面
 - **工具**：单曲 Rating 计算、目标 Rating 反推、FiNALE → DX 达成率换算
-- **完成度**：按版本查看 将 / 极 / 神 / 舞舞 进度，按等级查看定数分布；曲绘上叠加评级、FC / AP 或 FS / FDX
+- **完成度**：每个版本的极 / 将 / 神 / 舞舞和霸者，按游戏的条件从 BASIC 算到 MASTER，打了多少牌子就亮多少；点进一块只看还差哪些谱面，差得最少的在前。也可以按等级看，曲绘上叠加评级、FC / AP 或 FS / FDX
 - **数据**：内置一份曲目数据，离线可用；启动时检查数据更新；谱面统计每 5 天、配置标签每 14 天自动刷新
 
 > 传分（公众号成绩上传）将在后续版本中迁移。
@@ -59,7 +59,7 @@ iosApp/       iOS 应用壳（Xcode 工程）
 
 - [PaperPig/MaimaiData](https://github.com/PaperPig/MaimaiData) —— 原版应用
 - [Diving-Fish](https://github.com/Diving-Fish/maimaidx-prober) —— 谱面数据与查分器
-- [落雪咖啡屋 maimai DX 查分器](https://maimai.lxns.net) —— 成绩数据、机台上屏的收藏品；段位和阶级图标来自其[前端仓库](https://github.com/Lxns-Network/maimai-prober-frontend)
+- [落雪咖啡屋 maimai DX 查分器](https://maimai.lxns.net) —— 成绩数据、机台上屏的收藏品、牌子的条件和图片；段位和阶级图标来自其[前端仓库](https://github.com/Lxns-Network/maimai-prober-frontend)
 - [HoshinoStarry/maicard](https://github.com/HoshinoStarry/maicard) —— 机台上屏的布局
 - [bakapiano/maimai-b50-video-template](https://github.com/bakapiano/maimai-b50-video-template) —— Rating 框图片
 - [DXRating](https://dxrating.net) —— 谱面配置标签（Data from DXRating）
