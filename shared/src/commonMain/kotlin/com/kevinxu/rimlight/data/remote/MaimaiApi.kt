@@ -83,8 +83,8 @@ class MaimaiApi(
         const val DIVING_FISH = "https://www.diving-fish.com"
         const val DXRATING = "https://miruku.dxrating.net"
         const val DATA_UPDATE_URL = "https://bucket-1256206908.cos.ap-shanghai.myqcloud.com/update.json"
-        const val APP_UPDATE_URL = "https://raw.githubusercontent.com/KevinXu07/Re-MaimaiData/master/update.json"
-        const val PROJECT_URL = "https://github.com/KevinXu07/Re-MaimaiData"
+        const val APP_UPDATE_URL = "https://raw.githubusercontent.com/KevinXu07/Rimlight/master/update.json"
+        const val PROJECT_URL = "https://github.com/KevinXu07/Rimlight"
     }
 }
 

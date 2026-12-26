@@ -53,7 +53,7 @@ fun AboutScreen() {
         item(key = "project") {
             BlockTitle("项目", top = 28.dp)
             Block {
-                LinkItem("源代码", "KevinXu07/Re-MaimaiData", MaimaiApi.PROJECT_URL)
+                LinkItem("源代码", "KevinXu07/Rimlight", MaimaiApi.PROJECT_URL)
                 LinkItem("反馈问题", null, "${MaimaiApi.PROJECT_URL}/issues")
                 LinkItem("许可", "Apache License 2.0", "${MaimaiApi.PROJECT_URL}/blob/master/LICENSE")
             }
