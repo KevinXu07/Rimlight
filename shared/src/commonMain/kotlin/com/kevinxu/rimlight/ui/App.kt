@@ -148,7 +148,7 @@ private fun AppNavHost() {
                 swipeDismiss = NavSwipeDirection.TopToBottom,
             ) { CoverViewerScreen(it.songId) }
             entry<Route.Login>(transition = NavTransitions.Modal) { LoginScreen() }
-            entry<Route.Best50Picture>(swipeDismiss = swipeBack) { Best50PictureScreen() }
+            entry<Route.Best50Picture>(swipeDismiss = swipeBack) { Best50PictureScreen(it.of) }
             entry<Route.Scores>(swipeDismiss = swipeBack) { ScoresScreen() }
             entry<Route.Changes>(swipeDismiss = swipeBack) { ChangesScreen() }
             entry<Route.Suggestions>(swipeDismiss = swipeBack) { SuggestionsScreen() }
@@ -161,7 +161,7 @@ private fun AppNavHost() {
             entry<Route.LevelProgress>(swipeDismiss = swipeBack) { LevelProgressScreen() }
             entry<Route.Plate>(swipeDismiss = swipeBack) { PlateScreen(it.set, it.goal) }
             entry<Route.Level>(swipeDismiss = swipeBack) { LevelScreen(it.level, it.goal) }
-            entry<Route.RandomPick>(swipeDismiss = swipeBack) { RandomPickScreen() }
+            entry<Route.RandomPick>(swipeDismiss = swipeBack) { RandomPickScreen(it.from) }
             entry<Route.Looks>(swipeDismiss = swipeBack) { LooksScreen() }
             entry<Route.About>(swipeDismiss = swipeBack) { AboutScreen() }
         }

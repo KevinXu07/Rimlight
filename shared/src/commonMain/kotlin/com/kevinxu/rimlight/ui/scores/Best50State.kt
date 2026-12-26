@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.model.Best50
+import com.kevinxu.rimlight.data.model.BestOf
 import com.kevinxu.rimlight.ui.components.LocalToaster
 import com.kevinxu.rimlight.ui.components.Ring
 import com.kevinxu.rimlight.ui.components.SmallButton
@@ -24,12 +25,12 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 
 /** Best 50 of the signed-in player; null until records are available. */
 @Composable
-fun rememberBest50(): Best50? {
+fun rememberBest50(of: BestOf = BestOf.All): Best50? {
     val graph = LocalAppGraph.current
     val player by graph.player.player.collectAsStateWithLifecycle()
     val library by graph.songs.library.collectAsStateWithLifecycle()
-    return remember(player, library) {
-        player?.data?.records?.let { records -> Best50.from(records) { id -> library?.byId?.get(id)?.isNew } }
+    return remember(player, library, of) {
+        player?.data?.records?.let { records -> Best50.from(records.filter(of::takes)) { id -> library?.byId?.get(id)?.isNew } }
     }
 }
 

@@ -41,6 +41,59 @@ class PickRulesTest {
         assertEquals(emptyList(), rules.copy(genres = setOf(Genre.VARIETY)).found())
     }
 
+    private fun record(achievements: Double, fc: String = "") = Record(achievements = achievements, ds = 1.0, fc = fc, levelIndex = 3, songId = 0)
+
+    /** Song 1 has not been played, 2 lacks a little for SSS, and 3 is all perfect. */
+    private fun PickRules.foundWith(vararg scores: Pair<Int, Record>): List<Int> {
+        val known = scores.toMap()
+        return pool(songs) { song, _ -> known[song] }.map { it.song.id }
+    }
+
+    @Test
+    fun drawsByWhatHasBeenReached() {
+        val scores = arrayOf(2 to record(99.9), 3 to record(100.8, "ap"))
+        assertEquals(listOf(1, 2, 3), PickRules().foundWith(*scores))
+        assertEquals(listOf(1), PickRules(most = Reached.Nothing).foundWith(*scores))
+        assertEquals(listOf(1, 2), PickRules(most = Reached.SSP).foundWith(*scores))
+        assertEquals(listOf(2), PickRules(least = Reached.BelowS, most = Reached.SSP).foundWith(*scores))
+        assertEquals(listOf(3), PickRules(least = Reached.SSSP).foundWith(*scores))
+    }
+
+    @Test
+    fun drawsWhatLacksAComboOrAnAllPerfect() {
+        val scores = arrayOf(1 to record(98.0), 2 to record(99.0, "fcp"), 3 to record(100.8, "ap"))
+        assertEquals(listOf(1), PickRules(lacking = Goal.FullCombo).foundWith(*scores))
+        assertEquals(listOf(1, 2), PickRules(lacking = Goal.AllPerfect).foundWith(*scores))
+        assertEquals(listOf(2), PickRules(lacking = Goal.AllPerfect, least = Reached.SS).foundWith(*scores))
+    }
+
+    @Test
+    fun resultsDoNotMatterWithoutScores() {
+        assertEquals(3, PickRules(least = Reached.SSSP, lacking = Goal.AllPerfect).found().size)
+    }
+
+    @Test
+    fun resultsAreToldInWords() {
+        fun label(least: Reached, most: Reached) = PickRules(least = least, most = most).reachedLabel
+        assertNull(label(Reached.Nothing, Reached.SSSP))
+        assertEquals("没玩过", label(Reached.Nothing, Reached.Nothing))
+        assertEquals("没到 SSS", label(Reached.Nothing, Reached.SSP))
+        assertEquals("没到 S", label(Reached.Nothing, Reached.BelowS))
+        assertEquals("玩过", label(Reached.BelowS, Reached.SSSP))
+        assertEquals("玩过，没到 SSS", label(Reached.BelowS, Reached.SSP))
+        assertEquals("SS 以上", label(Reached.SS, Reached.SSSP))
+        assertEquals("S – SS", label(Reached.S, Reached.SS))
+        assertEquals("SSS+", label(Reached.SSSP, Reached.SSSP))
+    }
+
+    @Test
+    fun everyRankIsAStep() {
+        assertEquals(Reached.Nothing, Reached.of(null))
+        assertEquals(Reached.BelowS, Reached.of(record(96.9999)))
+        assertEquals(listOf(97.0, 98.0, 99.0, 99.5, 100.0, 100.5).map { Reached.of(record(it)) }, Reached.entries.drop(2))
+        Rank.entries.filter { it <= Rank.S }.forEach { assertEquals(it.label, Reached.of(record(it.minAchievement)).label) }
+    }
+
     @Test
     fun outermostLevelsMeanNoLimit() {
         assertTrue(PickRules().anyLevel)
@@ -51,7 +104,7 @@ class PickRulesTest {
 
     @Test
     fun survivesBeingSaved() {
-        val rules = PickRules(setOf(Difficulty.EXPERT), setOf(Genre.ONGEKI_CHUNI), "12", "13+")
+        val rules = PickRules(setOf(Difficulty.EXPERT), setOf(Genre.ONGEKI_CHUNI), "12", "13+", Reached.BelowS, Reached.SSP, Goal.FullCombo)
         assertEquals(rules, AppJson.decodeFromString(PickRules.serializer(), AppJson.encodeToString(PickRules.serializer(), rules)))
     }
 

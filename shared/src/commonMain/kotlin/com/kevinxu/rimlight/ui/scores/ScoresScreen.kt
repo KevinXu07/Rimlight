@@ -13,11 +13,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Best50
+import com.kevinxu.rimlight.data.model.BestOf
 import com.kevinxu.rimlight.data.model.Record
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.ui.components.*
@@ -27,7 +29,7 @@ import com.kevinxu.rimlight.ui.theme.Mai
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-/** The best 50 one by one. */
+/** The best 50 one by one, or the best of only those played all perfect. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ScoresScreen() {
@@ -36,7 +38,8 @@ fun ScoresScreen() {
     val library by graph.songs.library.collectAsStateWithLifecycle()
     val player by graph.player.player.collectAsStateWithLifecycle()
     val syncing by graph.player.syncing.collectAsStateWithLifecycle()
-    val best = rememberBest50()
+    var of by rememberSaveable { mutableStateOf(BestOf.All) }
+    val best = rememberBest50(of)
     var showNew by rememberSaveable { mutableStateOf(false) }
     val wide = isWide()
 
@@ -45,7 +48,7 @@ fun ScoresScreen() {
         actions = {
             SyncButton()
             Spacer(Modifier.width(8.dp))
-            SmallButton({ navigator.push(Route.Best50Picture) }) { Text("B50 图片", fontSize = 14.sp, color = Mai.palette.ink) }
+            SmallButton({ navigator.push(Route.Best50Picture(of)) }) { Text("${of.label} 图片", fontSize = 14.sp, color = Mai.palette.ink) }
             Spacer(Modifier.width(10.dp))
         },
     ) {
@@ -62,7 +65,17 @@ fun ScoresScreen() {
                 }
                 item(key = "total", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp, bottom = 10.dp)) {
-                        Text(profile.nickname.ifBlank { profile.username }, fontSize = 15.sp, color = Mai.palette.sub, maxLines = 1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                profile.nickname.ifBlank { profile.username },
+                                fontSize = 15.sp,
+                                color = Mai.palette.sub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            BestOf.entries.forEach { one -> Choice(one.label, one == of, { of = one }) }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CountingNum(best.total, 44.sp, Modifier.weight(1f).padding(top = 2.dp).opticalStart(44.sp))
                             Row(
@@ -77,7 +90,8 @@ fun ScoresScreen() {
                 }
                 val list = if (showNew) best.new else best.old
                 val floor = @Composable { modifier: Modifier ->
-                    Floor(list, Best50.size(showNew), modifier) { navigator.push(Route.Suggestions) }
+                    // The suggestions are about scores, not about perfecting them.
+                    Floor(list, Best50.size(showNew), modifier, onSuggest = if (of == BestOf.All) ({ navigator.push(Route.Suggestions) }) else null)
                 }
                 stickyHeader(key = "halves") {
                     Row(Modifier.fillMaxWidth().background(Mai.palette.page).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -101,15 +115,17 @@ fun ScoresScreen() {
 
 /** What a chart has to score to count towards this list, and the way to the charts that could. */
 @Composable
-private fun Floor(list: List<Record>, size: Int, modifier: Modifier, onSuggest: () -> Unit) {
+private fun Floor(list: List<Record>, size: Int, modifier: Modifier, onSuggest: (() -> Unit)?) {
     val text = if (list.size < size) "还差 ${size - list.size} 首满 $size 首" else "单曲超过 ${list.last().rating} 可以涨分"
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onSuggest).heightIn(min = 46.dp).padding(horizontal = PageMargin),
+        modifier.fillMaxWidth().clickable(enabled = onSuggest != null) { onSuggest?.invoke() }.heightIn(min = 46.dp).padding(horizontal = PageMargin),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, fontSize = 13.sp, color = Mai.palette.sub, modifier = Modifier.weight(1f))
-        Text("推分建议", fontSize = 14.sp, color = Mai.palette.ink)
-        Chevron(Modifier.padding(start = 2.dp))
+        if (onSuggest != null) {
+            Text("推分建议", fontSize = 14.sp, color = Mai.palette.ink)
+            Chevron(Modifier.padding(start = 2.dp))
+        }
     }
 }
 

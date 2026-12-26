@@ -33,8 +33,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Genre
+import com.kevinxu.rimlight.data.model.Goal
 import com.kevinxu.rimlight.data.model.LevelLabels
 import com.kevinxu.rimlight.data.model.PickRules
+import com.kevinxu.rimlight.data.model.PickSource
+import com.kevinxu.rimlight.data.model.Reached
 import com.kevinxu.rimlight.data.model.Record
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.model.SongHit
@@ -81,8 +84,9 @@ private const val UNFOLD = 460
 
 private val JacketRadius = 10.dp
 
+/** Draws by the rules set on the page, or [from] something that leaves nothing to set. */
 @Composable
-fun RandomPickScreen() {
+fun RandomPickScreen(from: PickSource? = null) {
     val graph = LocalAppGraph.current
     val navigator = LocalNavigator.current
     val toaster = LocalToaster.current
@@ -94,7 +98,10 @@ fun RandomPickScreen() {
 
     val rules = settings.pickRules
     val songs = library?.songs.orEmpty()
-    val pool = remember(songs, rules) { rules.pool(songs) }
+    val pool = remember(library, player, rules, from) {
+        if (from == null) rules.pool(songs, player?.let { it::record })
+        else from.entries(library, player).filterNot { from.goal.isMetBy(it.record) }.map { SongHit(it.song, it.chart) }
+    }
 
     // Ids of the songs drawn so far, latest last, and which chart of the latest one was meant.
     var drawn by rememberSaveable { mutableStateOf(listOf<Int>()) }
@@ -169,7 +176,7 @@ fun RandomPickScreen() {
         ) { Result(shown, shown?.let { player?.record(it.song.id, it.chart.index) }, reel.rolling, hint, modifier, open) }
     }
     val ruleSheet = @Composable { modifier: Modifier ->
-        Rules(rules, modifier) { change ->
+        if (from != null) SourceNote(from, modifier) else Rules(rules, byResult = player != null, modifier) { change ->
             if (change(rules) != rules) graph.settings.update { it.copy(pickRules = change(it.pickRules)) }
         }
     }
@@ -335,7 +342,7 @@ private fun Result(shown: SongHit?, record: Record?, rolling: Boolean, hint: Str
 
 /** [onChange] takes a transform of the latest rules, so quick successive edits never overwrite each other. */
 @Composable
-private fun Rules(rules: PickRules, modifier: Modifier, onChange: ((PickRules) -> PickRules) -> Unit) {
+private fun Rules(rules: PickRules, byResult: Boolean, modifier: Modifier, onChange: ((PickRules) -> PickRules) -> Unit) {
     val levels = rules.levels
     val open = "不限"
     Column(modifier.padding(horizontal = PageMargin)) {
@@ -353,13 +360,54 @@ private fun Rules(rules: PickRules, modifier: Modifier, onChange: ((PickRules) -
             format = { LevelLabels[it.roundToInt()] },
         )
 
-        Rule("流派", top = 10.dp) { if (rules.genres.isEmpty()) Open(open) }
+        if (byResult) ResultRule(rules, onChange)
+
+        Rule("流派", top = if (byResult) 18.dp else 10.dp) { if (rules.genres.isEmpty()) Open(open) }
         ChoiceFlow {
             Genre.entries.filter { it != Genre.UTAGE }.forEach { genre ->
                 Choice(genre.label, genre in rules.genres, { onChange { it.copy(genres = it.genres.toggle(genre)) } })
             }
         }
     }
+}
+
+/** How far the charts have been taken. Only for those who have scores. */
+@Composable
+private fun ResultRule(rules: PickRules, onChange: ((PickRules) -> PickRules) -> Unit) {
+    Rule("成绩", top = 10.dp, bottom = 0.dp) {
+        val label = rules.reachedLabel
+        if (label == null) Open("不限") else Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)
+    }
+    RangePicker(
+        value = rules.least.ordinal.toFloat()..rules.most.ordinal.toFloat(),
+        onValueChange = { range ->
+            onChange { it.copy(least = Reached.entries[range.start.roundToInt()], most = Reached.entries[range.endInclusive.roundToInt()]) }
+        },
+        bounds = 0f..Reached.entries.lastIndex.toFloat(),
+        label = "成绩",
+        format = { Reached.entries[it.roundToInt()].label },
+    )
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(Goal.FullCombo, Goal.AllPerfect).forEach { goal ->
+            Choice("还没 ${goal.requirement}", rules.lacking == goal, { onChange { it.copy(lacking = goal.takeIf { _ -> it.lacking != goal }) } })
+        }
+    }
+}
+
+/** Takes the place of the rules when there are none to set. */
+@Composable
+private fun SourceNote(from: PickSource, modifier: Modifier) {
+    val left = when (from) {
+        is PickSource.OfPlate -> "${from.set.titles(from.goal).joinToString("、")}还差的 ${from.difficulty.label} 谱面"
+        is PickSource.OfLevel -> if (from.goal == Goal.Played) "${from.level} 没玩过的谱面" else "${from.level} 还没 ${from.goal.requirement} 的谱面"
+    }
+    Text(
+        "只从${if (left.first().isDigit()) " " else ""}${left}里抽",
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = Mai.palette.sub,
+        modifier = modifier.padding(horizontal = PageMargin).padding(top = 18.dp),
+    )
 }
 
 @Composable

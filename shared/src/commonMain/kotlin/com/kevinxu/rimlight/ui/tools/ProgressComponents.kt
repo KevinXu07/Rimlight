@@ -32,6 +32,7 @@ import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.GameVersion
 import com.kevinxu.rimlight.data.model.Goal
 import com.kevinxu.rimlight.data.model.LevelLabels
+import com.kevinxu.rimlight.data.model.PickSource
 import com.kevinxu.rimlight.data.model.PlateSet
 import com.kevinxu.rimlight.data.model.Record
 import com.kevinxu.rimlight.data.model.Song
@@ -93,6 +94,12 @@ fun levelEntries(library: SongLibrary?, player: PlayerState?, level: String): Li
             song.charts.filter { it.level == level }.map { ProgressEntry(song, it, player?.record(song.id, it.index)) }
         }
         .sortedByDescending { it.chart.ds }
+
+/** All the charts [PickSource.goal] is about, met or not. */
+internal fun PickSource.entries(library: SongLibrary?, player: PlayerState?): List<ProgressEntry> = when (this) {
+    is PickSource.OfPlate -> plateEntries(library, player, set).filter { it.chart.difficulty == difficulty }
+    is PickSource.OfLevel -> levelEntries(library, player, level)
+}
 
 /** How many of [entries] are played and how many have each of the results that matter. */
 @Composable

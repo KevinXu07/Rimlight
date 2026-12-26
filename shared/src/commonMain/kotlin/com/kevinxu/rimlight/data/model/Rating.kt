@@ -90,6 +90,15 @@ object Rating {
     }
 }
 
+/** Which records a best 50 is made of. */
+enum class BestOf(val label: String) {
+    All("B50"),
+    AllPerfect("AP50"),
+    ;
+
+    fun takes(record: Record): Boolean = this == All || record.isAllPerfect
+}
+
 /**
  * Best 50 split: 35 older-version charts + 15 current-version charts.
  *

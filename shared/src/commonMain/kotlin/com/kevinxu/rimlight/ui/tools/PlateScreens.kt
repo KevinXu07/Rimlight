@@ -32,6 +32,7 @@ import coil3.compose.AsyncImage
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.Goal
+import com.kevinxu.rimlight.data.model.PickSource
 import com.kevinxu.rimlight.data.model.PlateSet
 import com.kevinxu.rimlight.data.model.Rank
 import com.kevinxu.rimlight.data.model.Record
@@ -128,7 +129,7 @@ fun PlateScreen(set: PlateSet, goal: Goal) {
     val total = left.values.sumOf { it.size }
     LeftPage(
         title = set.titles(goal).joinToString("、"),
-        goal = goal,
+        source = PickSource.OfPlate(set, goal, difficulty),
         left = left[difficulty].orEmpty(),
         plates = {
             set.pictures(goal).ifEmpty { listOf(null) }.forEach { picture ->
@@ -169,7 +170,7 @@ fun LevelScreen(level: String, goal: Goal) {
     val left = remember(entries, goal) { entries.filterNot { goal.isMetBy(it.record) } }
     LeftPage(
         title = if (goal == Goal.Played) "$level 没玩过的" else "$level ${goal.requirement}",
-        goal = goal,
+        source = PickSource.OfLevel(level, goal),
         left = left,
         plates = { PlateBar(null, entries.size - left.size, entries.size, Modifier.padding(top = 4.dp, bottom = 12.dp)) },
         count = { LeftCount(left.size, entries.size) },
@@ -193,7 +194,8 @@ private fun LeftCount(left: Int, total: Int) {
 @Composable
 private fun LeftPage(
     title: String,
-    goal: Goal,
+    /** What [left] is left of. */
+    source: PickSource,
     left: List<ProgressEntry>,
     plates: @Composable ColumnScope.() -> Unit,
     count: @Composable ColumnScope.() -> Unit,
@@ -202,10 +204,20 @@ private fun LeftPage(
     note: String? = null,
 ) {
     val navigator = LocalNavigator.current
+    val goal = source.goal
     val stages = remember(left, goal) { stages(left, goal) }
     val columns = leftColumns()
     val wide = isWide()
-    SubPage(title, maxWidth = Dp.Infinity) {
+    SubPage(
+        title,
+        maxWidth = Dp.Infinity,
+        actions = {
+            if (left.isNotEmpty()) {
+                SmallButton({ navigator.push(Route.RandomPick(source)) }) { Text("抽一首", fontSize = 14.sp, color = Mai.palette.ink) }
+                Spacer(Modifier.width(10.dp))
+            }
+        },
+    ) {
         item(key = "header") {
             if (wide) {
                 Row(Modifier.padding(top = 8.dp)) {

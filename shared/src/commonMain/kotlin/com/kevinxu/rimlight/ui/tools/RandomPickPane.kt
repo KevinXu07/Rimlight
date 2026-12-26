@@ -30,7 +30,7 @@ internal val SampleHeight = 66.dp
 internal fun RandomPickPane(note: String, modifier: Modifier, across: Boolean = false) {
     val navigator = LocalNavigator.current
     val deck = rememberDeck(if (across) 5 else 3)
-    Pane({ navigator.push(Route.RandomPick) }, modifier) {
+    Pane({ navigator.push(Route.RandomPick()) }, modifier) {
         PaneHeading("随机选曲", note)
         val slot = Modifier.padding(top = 14.dp).height(SampleHeight)
         when {

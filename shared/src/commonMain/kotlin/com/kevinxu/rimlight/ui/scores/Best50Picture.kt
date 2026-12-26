@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kevinxu.rimlight.data.local.Best50Style
 import com.kevinxu.rimlight.data.model.Best50
+import com.kevinxu.rimlight.data.model.BestOf
 import com.kevinxu.rimlight.data.model.Look
 import com.kevinxu.rimlight.data.model.Record
 import com.kevinxu.rimlight.data.model.Song
@@ -62,6 +63,7 @@ internal val PictureLooks = setOf(Look.Board, Look.Plate, Look.Avatar)
 @Composable
 internal fun Best50Picture(
     style: Best50Style,
+    of: BestOf,
     date: String,
     best: Best50,
     song: (Int) -> Song?,
@@ -84,8 +86,8 @@ internal fun Best50Picture(
                     Backdrop(light, Modifier.matchParentSize())
                     OnGlow {
                         when (style) {
-                            Best50Style.Banner -> Banner(date, best, song, onSettled)
-                            Best50Style.Screen -> Screen(date, best, song, onSettled)
+                            Best50Style.Banner -> Banner(of, date, best, song, onSettled)
+                            Best50Style.Screen -> Screen(of, date, best, song, onSettled)
                         }
                     }
                 }
@@ -158,7 +160,7 @@ private fun Jacket(record: Record, song: Song?, radius: Dp, modifier: Modifier, 
 private val BannerMargin = 26.dp
 
 @Composable
-private fun Banner(date: String, best: Best50, song: (Int) -> Song?, onSettled: (Any) -> Unit) {
+private fun Banner(of: BestOf, date: String, best: Best50, song: (Int) -> Song?, onSettled: (Any) -> Unit) {
     Box {
         PlayerHeader(
             Modifier.fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -171,7 +173,11 @@ private fun Banner(date: String, best: Best50, song: (Int) -> Song?, onSettled: 
             onSettled = onSettled,
         )
         Column(Modifier.padding(horizontal = BannerMargin).padding(top = 420.dp)) {
-            BannerTitle("旧版本", best.oldTotal) { Date(date, Modifier.padding(bottom = 6.dp)) }
+            BannerTitle("旧版本", best.oldTotal) {
+                // The upper screen has the rating of the player, which this is not.
+                if (of != BestOf.All) Num("${of.label}  ${best.total}", 26.sp, Modifier.padding(end = 18.dp, bottom = 3.dp))
+                Date(date, Modifier.padding(bottom = 6.dp))
+            }
             Cells(best.old, gap = 12.dp, top = 12.dp) { BannerCell(it, song(it.songId), onSettled) }
             Spacer(Modifier.height(32.dp))
             BannerTitle("新版本", best.newTotal)
@@ -217,12 +223,12 @@ private fun BannerCell(record: Record, song: Song?, onSettled: (Int) -> Unit) {
 private val ScreenMargin = 36.dp
 
 @Composable
-private fun Screen(date: String, best: Best50, song: (Int) -> Song?, onSettled: (Any) -> Unit) {
+private fun Screen(of: BestOf, date: String, best: Best50, song: (Int) -> Song?, onSettled: (Any) -> Unit) {
     Column(Modifier.padding(horizontal = ScreenMargin).padding(top = ScreenMargin)) {
         PlayerHeader(Modifier.fillMaxWidth().clip(PaneShape), moving = false, onSettled = onSettled)
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).padding(top = 26.dp, bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("Rating", fontSize = 20.sp, color = Mai.palette.sub)
+                Text(if (of == BestOf.All) "Rating" else of.label, fontSize = 20.sp, color = Mai.palette.sub)
                 Num("${best.total}", 84.sp, Modifier.opticalStart(84.sp))
             }
             Date(date, Modifier.padding(bottom = 13.dp))

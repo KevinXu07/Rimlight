@@ -95,8 +95,8 @@ private fun Picture(modifier: Modifier) {
     val songs = remember(best, library) {
         best?.run { (old + new).sortedByDescending { it.rating }.mapNotNull { library?.byId?.get(it.songId) } }.orEmpty()
     }
-    Pane({ navigator.push(Route.Best50Picture) }, modifier) {
-        PaneHeading("B50 图片", "保存或分享")
+    Pane({ navigator.push(Route.Best50Picture()) }, modifier) {
+        PaneHeading("成绩图片", "B50 或 AP50")
         BoxWithConstraints(Modifier.padding(top = 14.dp).fillMaxWidth().height(SampleHeight), contentAlignment = Alignment.BottomStart) {
             val gap = 3.dp
             val cell = (SampleHeight - gap * 2) / 3

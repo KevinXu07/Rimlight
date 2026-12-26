@@ -32,4 +32,14 @@ class RatingTest {
         // Not even with 50 of the hardest charts.
         assertTrue(Rating.targets(16851).isEmpty())
     }
+
+    @Test
+    fun aBestOfOnlyWhatIsAllPerfect() {
+        fun record(id: Int, fc: String) = Record(achievements = 100.9, ds = 13.0 + id / 10.0, fc = fc, levelIndex = 3, songId = id)
+        val records = listOf(record(1, "ap"), record(2, "fcp"), record(3, "app"), record(4, ""), record(5, "ap"))
+        val best = Best50.from(records.filter(BestOf.AllPerfect::takes)) { it == 5 }
+        assertEquals(listOf(3, 1), best.old.map { it.songId })
+        assertEquals(listOf(5), best.new.map { it.songId })
+        assertEquals(records, records.filter(BestOf.All::takes))
+    }
 }

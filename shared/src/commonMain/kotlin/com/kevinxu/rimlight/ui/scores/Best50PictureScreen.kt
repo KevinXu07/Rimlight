@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.local.Best50Style
+import com.kevinxu.rimlight.data.model.BestOf
 import com.kevinxu.rimlight.platform.PictureExporter
 import com.kevinxu.rimlight.platform.rememberPictureExporter
 import com.kevinxu.rimlight.ui.components.*
@@ -39,16 +41,18 @@ private const val COVER_PATIENCE_MS = 20_000L
 
 private enum class Action { Save, Share }
 
-/** Shows the picture before it leaves the app, and saves or shares it. */
+/** Shows the picture before it leaves the app, and saves or shares it. Opens with the best [first]. */
 @Composable
-fun Best50PictureScreen() {
+fun Best50PictureScreen(first: BestOf) {
     val graph = LocalAppGraph.current
     val library by graph.songs.library.collectAsStateWithLifecycle()
     val player by graph.player.player.collectAsStateWithLifecycle()
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
-    val best = rememberBest50()
+    var of by rememberSaveable { mutableStateOf(first) }
+    val bests = BestOf.entries.associateWith { rememberBest50(it) }
+    val best = bests.getValue(of)
 
-    SubPageFrame("B50 图片") {
+    SubPageFrame("${of.label} 图片") {
         val data = player?.data
         val songs = library
         if (data == null || songs == null || best == null) {
@@ -57,21 +61,27 @@ fun Best50PictureScreen() {
         }
         val style = settings.best50Style
         val date = isoDate(data.syncedAt)
-        val sheets = Best50Style.entries.associateWith { rememberSheet() }
-        val sheet = sheets.getValue(style)
+        val sheets = BestOf.entries.flatMap { one -> Best50Style.entries.map { one to it } }.associateWith { rememberSheet() }
+        val sheet = sheets.getValue(of to style)
         val parts = remember(best, songs) { PictureLooks + (best.old + best.new).mapNotNull { songs.byId[it.songId]?.id } }
-        val exporting = rememberExporting("Rimlight-B50-$date-${best.total}")
+        val exporting = rememberExporting("Rimlight-${of.label}-$date-${best.total}")
 
         val preview = @Composable { modifier: Modifier ->
             AnimatedContent(
-                targetState = style,
-                modifier = modifier.clearAndSetSemantics { contentDescription = "B50 图片预览，${style.label}" },
+                targetState = of to style,
+                modifier = modifier.clearAndSetSemantics { contentDescription = "${of.label} 图片预览，${style.label}" },
                 transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) },
                 contentAlignment = Alignment.TopCenter,
                 label = "best50Style",
             ) { shown ->
                 val own = sheets.getValue(shown)
-                Best50Picture(shown, date, best, { songs.byId[it] }, own.layer, { own.settled += it }, Modifier.clip(RoundedCornerShape(10.dp)))
+                val content = bests.getValue(shown.first) ?: return@AnimatedContent
+                Best50Picture(shown.second, shown.first, date, content, { songs.byId[it] }, own.layer, { own.settled += it }, Modifier.clip(RoundedCornerShape(10.dp)))
+            }
+        }
+        val kinds = @Composable { modifier: Modifier ->
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                BestOf.entries.forEach { one -> Choice(one.label, one == of, { of = one }, Modifier.weight(1f)) }
             }
         }
         val styles = @Composable { modifier: Modifier ->
@@ -92,13 +102,17 @@ fun Best50PictureScreen() {
             Row(Modifier.fillMaxWidth().weight(1f).padding(pagePadding(BoardWidth)).padding(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 preview(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = subPageBottom()))
                 Column(Modifier.width(220.dp).fillMaxHeight().padding(bottom = subPageBottom()), Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+                    kinds(Modifier)
                     styles(Modifier.padding(bottom = 6.dp))
                     save(Modifier.fillMaxWidth())
                     share(Modifier.fillMaxWidth())
                 }
             }
         } else {
-            styles(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp, bottom = 12.dp))
+            Row(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                kinds(Modifier.weight(1f))
+                styles(Modifier.weight(1f))
+            }
             // All of it at once, down to the last line.
             preview(Modifier.weight(1f).fillMaxWidth().padding(horizontal = PageMargin))
             Row(
