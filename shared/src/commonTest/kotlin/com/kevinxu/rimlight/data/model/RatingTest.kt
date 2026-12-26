@@ -3,6 +3,7 @@ package com.kevinxu.rimlight.data.model
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RatingTest {
     @Test
@@ -16,5 +17,19 @@ class RatingTest {
             }
         }
         assertNull(Rating.constant(0.0, 0.0))
+    }
+
+    @Test
+    fun waysToATotalReachIt() {
+        for (total in listOf(5000, 12345, 15000, 16200, 16850)) {
+            val ways = Rating.targets(total)
+            assertTrue(ways.isNotEmpty(), "$total")
+            for (way in ways) {
+                assertEquals(way.rating, Rating.single(way.ds, way.achievement))
+                assertTrue(way.totalIfAll >= total, "$total with $way")
+            }
+        }
+        // Not even with 50 of the hardest charts.
+        assertTrue(Rating.targets(16851).isEmpty())
     }
 }

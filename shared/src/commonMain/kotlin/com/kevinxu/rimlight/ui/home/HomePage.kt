@@ -36,6 +36,7 @@ import com.kevinxu.rimlight.data.model.Analysis
 import com.kevinxu.rimlight.data.model.Best50
 import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.GOAL_SIZE
+import com.kevinxu.rimlight.data.model.GameVersion
 import com.kevinxu.rimlight.data.model.PatternForm
 import com.kevinxu.rimlight.data.model.Plan
 import com.kevinxu.rimlight.data.model.Song
@@ -50,6 +51,7 @@ import com.kevinxu.rimlight.ui.scores.rememberSyncAction
 import com.kevinxu.rimlight.ui.settings.formatTime
 import com.kevinxu.rimlight.ui.theme.Mai
 import com.kevinxu.rimlight.ui.tools.ProgressEntry
+import com.kevinxu.rimlight.ui.tools.RandomPickPane
 import com.kevinxu.rimlight.ui.tools.levelEntries
 import com.kevinxu.rimlight.ui.tools.selectedLevel
 import com.kevinxu.rimlight.ui.tools.selectedVersion
@@ -65,6 +67,8 @@ import kotlin.math.abs
 private const val STRIP_SIZE = 12
 private const val STRIP_COLUMNS = 6
 
+private const val PICK_NOTE = "不知道打什么，就抽一首"
+
 /** How many patterns stand for what the player is good at, and for what they are not. */
 private const val STRONGEST = 4
 private const val WEAKEST = 3
@@ -75,20 +79,21 @@ private val JacketGap = 14.dp
 
 /**
  * Where the app opens: the player, their scores and what these say, how far they have come, and a few songs. [color]
- * is taken from the upper screen; it marks the player and what is within their reach.
+ * is taken from the upper screen; it marks the player and what is within their reach. Without a player there are the
+ * songs, and [onBrowse] shows those of a version in the library.
  */
 @Composable
-fun HomePage(color: Color, bottomInset: Dp) {
+fun HomePage(color: Color, bottomInset: Dp, onBrowse: (GameVersion) -> Unit) {
     val settings by LocalAppGraph.current.settings.settings.collectAsStateWithLifecycle()
     if (settings.token != null) {
-        PullToSync(Modifier.fillMaxSize().statusBarsPadding()) { HomeList(true, color, bottomInset, Modifier.fillMaxSize()) }
+        PullToSync(Modifier.fillMaxSize().statusBarsPadding()) { HomeList(true, color, bottomInset, onBrowse, Modifier.fillMaxSize()) }
     } else {
-        HomeList(false, color, bottomInset, Modifier.fillMaxSize().statusBarsPadding())
+        HomeList(false, color, bottomInset, onBrowse, Modifier.fillMaxSize().statusBarsPadding())
     }
 }
 
 @Composable
-private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, modifier: Modifier) {
+private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, onBrowse: (GameVersion) -> Unit, modifier: Modifier) {
     val graph = LocalAppGraph.current
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val library by graph.songs.library.collectAsStateWithLifecycle()
@@ -97,6 +102,7 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, modifier:
         settings.favorites.reversed().mapNotNull { library?.byId?.get(it) }.take(STRIP_SIZE)
     }
     val latest = remember(library) { library?.songs.orEmpty().filter { it.isNew && !it.isUtage }.take(STRIP_SIZE) }
+    val versions = remember(library, signedIn) { if (signedIn) emptyList() else library?.songs.orEmpty().sizesByVersion() }
     val best = rememberBest50()
     val plan = plans?.played
     // Its place is kept while the charts are worked out.
@@ -127,7 +133,8 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, modifier:
                             Standing(color, Modifier.fillMaxWidth().weight(1f))
                             Progresses(color, Modifier.fillMaxWidth())
                         } else {
-                            SignIn(Modifier.fillMaxWidth().weight(1f))
+                            SignIn(Modifier.fillMaxWidth())
+                            RandomPickPane(PICK_NOTE, Modifier.fillMaxWidth().weight(1f), across = true)
                         }
                     }
                 }
@@ -142,10 +149,12 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, modifier:
                 item(key = "progress") { Progresses(color, inner.padding(top = PaneGap)) }
             } else {
                 item(key = "sign in") { SignIn(inner.padding(top = PaneGap)) }
+                item(key = "pick") { RandomPickPane(PICK_NOTE, inner.padding(top = PaneGap), across = true) }
             }
         }
         if (latest.isNotEmpty()) item(key = "latest") { Strip("新曲", latest, sides) }
         if (favorites.isNotEmpty()) item(key = "favorites") { Strip("收藏", favorites, sides) }
+        if (!signedIn && versions.isNotEmpty()) item(key = "versions") { Versions(versions, sides, onBrowse) }
     }
 }
 
@@ -431,11 +440,11 @@ private fun Progress(title: String, entries: List<ProgressEntry>, color: Color, 
 }
 
 /**
- * Songs in a row that scrolls from edge to edge; [sides] is what the page keeps free there. Wide pages have the room
+ * [items] in a row that scrolls from edge to edge; [sides] is what the page keeps free there. Wide pages have the room
  * to show all of them at once, in line with the panes.
  */
 @Composable
-private fun Strip(title: String, songs: List<Song>, sides: PaddingValues) {
+private fun <T> Strip(title: String, items: List<T>, key: (T) -> Any, width: Dp, sides: PaddingValues, cell: @Composable (T, Modifier) -> Unit) {
     val direction = LocalLayoutDirection.current
     Column {
         SectionTitle(title, Modifier.padding(sides))
@@ -444,12 +453,12 @@ private fun Strip(title: String, songs: List<Song>, sides: PaddingValues) {
                 Modifier.padding(sides).padding(horizontal = PageMargin).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                songs.chunked(STRIP_COLUMNS).forEach { row ->
+                items.chunked(STRIP_COLUMNS).forEach { row ->
                     // The gap of the panes, so that half of the columns are as wide as one of those.
                     Row(horizontalArrangement = Arrangement.spacedBy(PaneGap)) {
                         repeat(STRIP_COLUMNS) { index ->
                             val slot = Modifier.weight(1f)
-                            row.getOrNull(index)?.let { StripSong(it, slot) } ?: Spacer(slot)
+                            row.getOrNull(index)?.let { cell(it, slot) } ?: Spacer(slot)
                         }
                     }
                 }
@@ -462,23 +471,45 @@ private fun Strip(title: String, songs: List<Song>, sides: PaddingValues) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.ownSwipes(),
         ) {
-            items(songs, key = { it.id }) { StripSong(it, Modifier.width(104.dp)) }
+            items(items, key = key) { cell(it, Modifier.width(width)) }
         }
     }
 }
 
 @Composable
-private fun StripSong(song: Song, modifier: Modifier) {
+private fun Strip(title: String, songs: List<Song>, sides: PaddingValues) {
     val navigator = LocalNavigator.current
-    Column(modifier.clickableNoRipple { navigator.push(Route.SongDetail(song.id)) }) {
-        SongCover(song, Modifier.fillMaxWidth().aspectRatio(1f), radius = 8.dp)
-        Text(
-            song.title,
-            fontSize = 13.sp,
-            color = Mai.palette.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+    Strip(title, songs, { it.id }, 104.dp, sides) { song, modifier ->
+        Column(modifier.clickableNoRipple { navigator.push(Route.SongDetail(song.id)) }) {
+            SongCover(song, Modifier.fillMaxWidth().aspectRatio(1f), radius = 8.dp)
+            Text(
+                song.title,
+                fontSize = 13.sp,
+                color = Mai.palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
+}
+
+/** The versions of the game by their logos, each with how many of its songs there are. */
+@Composable
+private fun Versions(sizes: List<Pair<GameVersion, Int>>, sides: PaddingValues, onBrowse: (GameVersion) -> Unit) {
+    Strip("按版本看", sizes, { it.first }, 132.dp, sides) { (version, size), modifier ->
+        Column(
+            modifier.glass().clickable(role = Role.Button) { onBrowse(version) }.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            VersionLogo(version, Modifier.fillMaxWidth().height(56.dp))
+            Text("$size 首", fontSize = 12.sp, color = Mai.palette.sub, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** How many songs came with each version, the newest first. */
+internal fun List<Song>.sizesByVersion(): List<Pair<GameVersion, Int>> {
+    val sizes = filterNot { it.isUtage }.groupingBy { GameVersion.of(it.version) }.eachCount()
+    return GameVersion.entries.reversed().mapNotNull { version -> sizes[version]?.let { version to it } }
 }

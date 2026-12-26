@@ -53,8 +53,9 @@ class SongRepository(
     val patterns: StateFlow<ChartPatterns?> = _patterns.asStateFlow()
 
     suspend fun load() {
-        val cached = files.read(FileStore.SONG_DATA)
         val version = settings.settings.value.dataVersion
+        // The app may have come with something newer since.
+        val cached = if (isOutdated(version)) null else files.read(FileStore.SONG_DATA)
         val library = cached?.let { raw -> runCatching { parse(raw, version.ifBlank { BUNDLED_VERSION }) }.getOrNull() }
             ?: parse(Res.readBytes("files/music_data.json").decodeToString(), BUNDLED_VERSION)
         _library.value = library
@@ -102,6 +103,9 @@ class SongRepository(
         return if (remote > local) info else null
     }
 
+    /** False on a new installation: nobody has been asked about updates there yet. */
+    val hasDownloaded: Boolean get() = settings.settings.value.dataVersion.isNotBlank()
+
     suspend fun applyDataUpdate(info: DataUpdateInfo) {
         val url = requireNotNull(info.dataUrl)
         val version = requireNotNull(info.dataVersion)
@@ -136,7 +140,10 @@ class SongRepository(
     }
 
     companion object {
-        const val BUNDLED_VERSION = "20261111"
+        const val BUNDLED_VERSION = "20261216"
+
+        /** Whether songs that were downloaded as [version] are older than those in the app. Blank if there are none. */
+        internal fun isOutdated(version: String): Boolean = version.isNotBlank() && version < BUNDLED_VERSION
         private const val STATS_TTL_MS = 5L * 24 * 60 * 60 * 1000
         private const val PATTERNS_TTL_MS = 14L * 24 * 60 * 60 * 1000
     }

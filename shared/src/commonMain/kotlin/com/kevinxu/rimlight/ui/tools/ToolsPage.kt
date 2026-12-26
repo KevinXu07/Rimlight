@@ -2,22 +2,16 @@ package com.kevinxu.rimlight.ui.tools
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.LocalPlatformContext
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.GOAL_SIZE
-import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
@@ -25,16 +19,12 @@ import com.kevinxu.rimlight.ui.scores.rememberBest50
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import kotlin.math.roundToInt
 
-/** Height of the pictures in two panes next to each other. */
-private val SampleHeight = 66.dp
-
 /** Everything to do with a chart or a score that is not about looking one up. */
 @Composable
 fun ToolsPage(color: Color, bottomInset: Dp) {
     val navigator = LocalNavigator.current
     val settings by LocalAppGraph.current.settings.settings.collectAsStateWithLifecycle()
     val signedIn = settings.token != null
-    val deck = rememberDeck()
     val calculators = @Composable {
         SideBySide(
             first = { Pane({ navigator.push(Route.RatingCalculator) }, it) { PaneHeading("Rating 计算", "单曲得分、目标反推") } },
@@ -42,7 +32,7 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
         )
     }
     val pickers = @Composable {
-        SideBySide(first = { RandomPick("按条件抽一首", deck, it) }, second = { Picture(it) })
+        SideBySide(first = { RandomPickPane("按条件抽一首", it) }, second = { Picture(it) })
     }
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding().fadingTop().overScrollVertical(),
@@ -53,7 +43,7 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
             val board = Modifier.padding(horizontal = PageMargin).fillMaxWidth()
             when {
                 !signedIn -> Column(board, verticalArrangement = Arrangement.spacedBy(PaneGap)) {
-                    RandomPick("指定难度和流派，抽一首来打", deck, Modifier.fillMaxWidth())
+                    RandomPickPane("指定难度和流派，抽一首来打", Modifier.fillMaxWidth(), across = true)
                     calculators()
                 }
                 isWide() -> Row(board.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PaneGap)) {
@@ -93,36 +83,6 @@ private fun Suggested(color: Color, modifier: Modifier) {
             }
         }
         JacketRow(charts?.map { it.song }, GOAL_SIZE, Modifier.padding(top = 12.dp))
-    }
-}
-
-/** Three songs at random, the same ones for as long as the app runs. */
-@Composable
-private fun rememberDeck(): List<Song> {
-    val context = LocalPlatformContext.current
-    val library by LocalAppGraph.current.songs.library.collectAsStateWithLifecycle()
-    var ids by rememberSaveable { mutableStateOf(listOf<Int>()) }
-    LaunchedEffect(library) {
-        val songs = library?.songs?.filterNot { it.isUtage } ?: return@LaunchedEffect
-        if (ids.isEmpty()) ids = coversAtHand(context, preferred = songs, others = emptyList(), limit = 3).take(3).map { it.id }
-    }
-    return remember(library, ids) { ids.mapNotNull { library?.byId?.get(it) } }
-}
-
-/** With three jackets, the middle one in front, as on the page behind it. */
-@Composable
-private fun RandomPick(note: String, songs: List<Song>, modifier: Modifier) {
-    val navigator = LocalNavigator.current
-    Pane({ navigator.push(Route.RandomPick) }, modifier) {
-        PaneHeading("随机选曲", note)
-        // However wide the pane is, they stay together.
-        Box(Modifier.padding(top = 14.dp).widthIn(max = 140.dp).fillMaxWidth().height(SampleHeight)) {
-            if (songs.size == 3) {
-                SongCover(songs[1], Modifier.align(Alignment.CenterStart).size(50.dp).alpha(0.55f), radius = 7.dp)
-                SongCover(songs[2], Modifier.align(Alignment.CenterEnd).size(50.dp).alpha(0.55f), radius = 7.dp)
-                SongCover(songs[0], Modifier.align(Alignment.Center).shadow(10.dp, RoundedCornerShape(9.dp)).size(SampleHeight), radius = 9.dp)
-            }
-        }
     }
 }
 

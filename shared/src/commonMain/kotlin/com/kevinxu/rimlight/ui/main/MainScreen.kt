@@ -21,6 +21,7 @@ import com.kevinxu.rimlight.ui.settings.DataUpdateDialog
 import com.kevinxu.rimlight.ui.settings.SettingsPage
 import com.kevinxu.rimlight.ui.songs.FilterSheet
 import com.kevinxu.rimlight.ui.songs.SongBrowserState
+import com.kevinxu.rimlight.ui.songs.SongFilter
 import com.kevinxu.rimlight.ui.songs.SongsPage
 import com.kevinxu.rimlight.ui.theme.Mai
 import com.kevinxu.rimlight.ui.theme.OnGlow
@@ -95,7 +96,11 @@ fun MainScreen() {
                 val bottom = inner.calculateBottomPadding()
                 OnGlow {
                     when (Tab.entries[page]) {
-                        Tab.Home -> HomePage(light.color, bottom)
+                        Tab.Home -> HomePage(light.color, bottom) { version ->
+                            browser.query = ""
+                            browser.filter = SongFilter(lens = browser.filter.lens, versions = setOf(version))
+                            tabs.select(Tab.Songs)
+                        }
                         Tab.Songs -> SongsPage(bottom, browser)
                         Tab.Tools -> ToolsPage(light.color, bottom)
                         Tab.Settings -> SettingsPage(bottom)

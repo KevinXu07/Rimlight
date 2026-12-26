@@ -87,7 +87,13 @@ class AppGraph private constructor() {
             // Background refreshes; failures are non-fatal (offline, server down, …).
             launch { runCatching { songs.refreshChartStats() } }
             launch { runCatching { songs.refreshPatterns() } }
-            launch { pendingDataUpdate.value = runCatching { songs.checkDataUpdate() }.getOrNull() }
+            launch {
+                runCatching {
+                    val update = songs.checkDataUpdate() ?: return@runCatching
+                    // Someone who has just installed the app came to look around, not to answer a question.
+                    if (songs.hasDownloaded) pendingDataUpdate.value = update else songs.applyDataUpdate(update)
+                }
+            }
             launch { if (player.isLoggedIn) player.sync() }
         }
     }
