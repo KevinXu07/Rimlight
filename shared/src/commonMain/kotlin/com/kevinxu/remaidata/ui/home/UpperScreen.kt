@@ -55,28 +55,45 @@ private val ScreenBase = Color(0xFF25272B)
 /**
  * The upper screen of the machine: the board of the player, and on it their plate with avatar, total, name, ranks and
  * title, each where the game has it and as large. Boards are drawn to have nobody's face behind the plate.
+ * [moving] lets a long title pass by; [onSettled] reports each picture that no longer has to be waited for.
  */
 @Composable
-internal fun UpperScreen(name: String, rating: Int, outfit: Outfit, title: LookItem, modifier: Modifier) {
+internal fun UpperScreen(
+    name: String,
+    rating: Int,
+    outfit: Outfit,
+    title: LookItem,
+    modifier: Modifier,
+    moving: Boolean = true,
+    onSettled: (Look) -> Unit = {},
+) {
     val look = outfit.orElse(Outfit.Default)
     BoxWithConstraints(
         modifier.aspectRatio(ScreenRatio).background(ScreenBase).clearAndSetSemantics {
             contentDescription = "$name，Rating $rating，${title.name}"
         },
     ) {
-        LookPicture(Look.Board, look.board!!, null, Modifier.matchParentSize())
+        LookPicture(Look.Board, look.board!!, null, Modifier.matchParentSize()) { onSettled(Look.Board) }
         // From here on a dp is a pixel of the machine.
         CompositionLocalProvider(LocalDensity provides Density(constraints.maxWidth / SCREEN_WIDTH.toFloat(), fontScale = 1f)) {
-            NamePlate(name, rating, look, title, Modifier.offset(25.dp, 25.dp))
+            NamePlate(name, rating, look, title, Modifier.offset(25.dp, 25.dp), moving, onSettled)
         }
     }
 }
 
 @Composable
-private fun NamePlate(name: String, rating: Int, look: Outfit, title: LookItem, modifier: Modifier) {
+private fun NamePlate(
+    name: String,
+    rating: Int,
+    look: Outfit,
+    title: LookItem,
+    modifier: Modifier,
+    moving: Boolean,
+    onSettled: (Look) -> Unit,
+) {
     Box(modifier.requiredSize(720.dp, 120.dp)) {
-        LookPicture(Look.Plate, look.plate!!, null, Modifier.at(0, 2, 720, 116))
-        LookPicture(Look.Avatar, look.avatar!!, null, Modifier.at(8, 10, 100, 100))
+        LookPicture(Look.Plate, look.plate!!, null, Modifier.at(0, 2, 720, 116)) { onSettled(Look.Plate) }
+        LookPicture(Look.Avatar, look.avatar!!, null, Modifier.at(8, 10, 100, 100)) { onSettled(Look.Avatar) }
         Total(rating, Modifier.at(110, 7, 174, 34))
         Image(painterResource(gradeBadge(look.grade!!)), null, Modifier.at(284, -8, 100, 60))
         Box(Modifier.at(113, 44, 270, 40).clip(RoundedCornerShape(5.dp)).background(Color.White), contentAlignment = Alignment.CenterStart) {
@@ -89,7 +106,7 @@ private fun NamePlate(name: String, rating: Int, look: Outfit, title: LookItem, 
             )
         }
         Image(painterResource(courseBadge(look.course!!)), null, Modifier.at(290, 44, 94, 40))
-        TitleBar(title, Modifier.at(113, 84, 268, 25), moving = true)
+        TitleBar(title, Modifier.at(113, 84, 268, 25), moving)
     }
 }
 

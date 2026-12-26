@@ -120,4 +120,12 @@ class SettingsStoreTest {
         assertEquals(listOf(SavedAccount("me"), SavedAccount("other")), restored.accounts)
         assertEquals(setOf(7), restored.favorites)
     }
+
+    @Test
+    fun remembersTheStyleOfThePicture() = runTest {
+        open(FakeSecrets()).updateAndWait { it.copy(best50Style = Best50Style.Screen) }
+        assertEquals(Best50Style.Screen, open(FakeSecrets()).settings.value.best50Style)
+        files.write(FileStore.SETTINGS, """{"best50Style":"Gone"}""")
+        assertEquals(Best50Style.Banner, open(FakeSecrets()).settings.value.best50Style)
+    }
 }

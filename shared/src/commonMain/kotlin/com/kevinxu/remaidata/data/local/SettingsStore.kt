@@ -20,6 +20,9 @@ import kotlinx.serialization.Transient
 
 enum class ThemeMode(val label: String) { System("跟随系统"), Light("浅色"), Dark("深色") }
 
+/** How the picture of the best 50 is laid out. */
+enum class Best50Style(val label: String) { Banner("横幅"), Screen("上屏") }
+
 /** Services that keep a player's scores. */
 enum class Prober(val label: String) { DivingFish("水鱼"), Lxns("落雪") }
 
@@ -59,6 +62,7 @@ data class AppSettings(
     val lastVersionQuery: String = "",
     val lastVersionDifficulty: Int = 3,
     val pickRules: PickRules = PickRules(),
+    val best50Style: Best50Style = Best50Style.Banner,
     /** What was picked for the home page; it goes before the player's own. */
     val outfit: Outfit = Outfit(),
 ) {

@@ -126,7 +126,7 @@ private fun RecordRow(position: Int, record: Record, song: Song?, modifier: Modi
         Column(horizontalAlignment = Alignment.End) {
             Num("${record.rating}", 22.sp)
             Spacer(Modifier.height(4.dp))
-            Num(listOfNotNull(record.rank.label, record.comboLabel).joinToString("  "), 12.sp, color = p.sub)
+            Marks(record, 20.dp)
         }
     }
 }

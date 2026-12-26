@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -91,9 +92,12 @@ fun SongCover(
     )
 }
 
-/** A picture of the game: the default one from the app, any other from LXNS. */
+/**
+ * A picture of the game: the default one from the app, any other from LXNS. [onSettled] is called once it is there, or
+ * once it is certain that it will not be.
+ */
 @Composable
-fun LookPicture(look: Look, id: Int, description: String?, modifier: Modifier = Modifier) {
+fun LookPicture(look: Look, id: Int, description: String?, modifier: Modifier = Modifier, onSettled: () -> Unit = {}) {
     if (id == Outfit.Default.id(look)) {
         val own = when (look) {
             Look.Avatar -> Res.drawable.look_avatar
@@ -101,6 +105,7 @@ fun LookPicture(look: Look, id: Int, description: String?, modifier: Modifier = 
             else -> Res.drawable.look_board
         }
         Image(painterResource(own), description, modifier, contentScale = ContentScale.Crop)
+        LaunchedEffect(Unit) { onSettled() }
         return
     }
     val context = LocalPlatformContext.current
@@ -109,6 +114,8 @@ fun LookPicture(look: Look, id: Int, description: String?, modifier: Modifier = 
         // The server is slow at times; the small one from the list will do until the large one is ready.
         model = remember(url, context) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(url).build() },
         contentDescription = description,
+        onSuccess = { onSettled() },
+        onError = { onSettled() },
         contentScale = ContentScale.Crop,
         modifier = modifier,
     )

@@ -59,15 +59,15 @@ private class AndroidPictureExporter(
     private fun insert(picture: ImageBitmap, name: String): Boolean {
         val resolver = activity.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
             if (Build.VERSION.SDK_INT >= 29) {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/MaimaiData")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-        val written = runCatching { resolver.openOutputStream(uri)?.use { picture.writePng(it) } ?: false }.getOrDefault(false)
+        val written = runCatching { resolver.openOutputStream(uri)?.use { picture.writeJpeg(it) } ?: false }.getOrDefault(false)
         if (!written) {
             resolver.delete(uri, null, null)
         } else if (Build.VERSION.SDK_INT >= 29) {
@@ -80,11 +80,11 @@ private class AndroidPictureExporter(
         val file = withContext(Dispatchers.IO) {
             // Only the latest picture is kept; whoever received an earlier one has copied it by now.
             val folder = File(activity.cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
-            File(folder, "$name.png").also { file -> check(file.outputStream().use { picture.writePng(it) }) }
+            File(folder, "$name.jpg").also { file -> check(file.outputStream().use { picture.writeJpeg(it) }) }
         }
         val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
+            type = "image/jpeg"
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newUri(activity.contentResolver, name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -92,5 +92,5 @@ private class AndroidPictureExporter(
         activity.startActivity(Intent.createChooser(send, null))
     }.isSuccess
 
-    private fun ImageBitmap.writePng(out: OutputStream): Boolean = asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out)
+    private fun ImageBitmap.writeJpeg(out: OutputStream): Boolean = asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, out)
 }

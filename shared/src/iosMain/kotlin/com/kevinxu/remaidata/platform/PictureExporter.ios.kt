@@ -50,8 +50,8 @@ private class IosPictureExporter(private val host: UIViewController) : PictureEx
             }
         }
         if (!allowed) return false
-        val png = withContext(Dispatchers.IO) { picture.png() } ?: return false
-        val data = png.usePinned { NSData.create(bytes = it.addressOf(0), length = png.size.toULong()) }
+        val jpeg = withContext(Dispatchers.IO) { picture.jpeg() } ?: return false
+        val data = jpeg.usePinned { NSData.create(bytes = it.addressOf(0), length = jpeg.size.toULong()) }
         return suspendCancellableCoroutine { done ->
             PHPhotoLibrary.sharedPhotoLibrary().performChanges(
                 changeBlock = {
@@ -64,13 +64,13 @@ private class IosPictureExporter(private val host: UIViewController) : PictureEx
 
     override suspend fun share(picture: ImageBitmap, name: String): Boolean {
         val folder = NSTemporaryDirectory().toPath() / "shared"
-        val file = folder / "$name.png"
+        val file = folder / "$name.jpg"
         val written = withContext(Dispatchers.IO) {
             runCatching {
-                val png = checkNotNull(picture.png())
+                val jpeg = checkNotNull(picture.jpeg())
                 FileSystem.SYSTEM.deleteRecursively(folder)
                 FileSystem.SYSTEM.createDirectories(folder)
-                FileSystem.SYSTEM.write(file) { write(png) }
+                FileSystem.SYSTEM.write(file) { write(jpeg) }
             }.isSuccess
         }
         if (!written) return false
@@ -84,6 +84,6 @@ private class IosPictureExporter(private val host: UIViewController) : PictureEx
         return true
     }
 
-    private fun ImageBitmap.png(): ByteArray? =
-        Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes
+    private fun ImageBitmap.jpeg(): ByteArray? =
+        Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, PICTURE_QUALITY)?.bytes
 }

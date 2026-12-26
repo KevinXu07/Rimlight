@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
@@ -144,7 +145,23 @@ fun ComboMark(record: Record, size: Dp) {
     if (icon == null) Spacer(Modifier.size(size)) else Image(painterResource(icon), contentDescription = record.comboLabel, modifier = Modifier.size(size))
 }
 
-/** Rank, combo and sync of a record as the game shows them. Another record stamps its own over them. */
+/** Rank, combo and sync of a record as the game shows them, for lists. */
+@Composable
+fun Marks(record: Record, height: Dp, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clearAndSetSemantics {
+            contentDescription = listOfNotNull(record.rank.label, record.comboLabel, record.syncLabel).joinToString(" ")
+        },
+        // The badges have an empty rim.
+        horizontalArrangement = Arrangement.spacedBy(height * -0.08f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RankMark(record.rank, height)
+        listOfNotNull(record.comboIcon, record.syncIcon).forEach { Image(painterResource(it), contentDescription = null, modifier = Modifier.size(height)) }
+    }
+}
+
+/** The same on the page of a song. Another record stamps its own over them. */
 @Composable
 fun RecordMarks(record: Record, height: Dp, modifier: Modifier = Modifier) {
     AnimatedContent(

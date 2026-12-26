@@ -325,7 +325,7 @@ private fun Result(shown: SongHit?, record: Record?, rolling: Boolean, hint: Str
             if (record != null) {
                 Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
                     Achievement(record.achievements, 15.sp)
-                    Num(listOfNotNull(record.rank.label, record.comboLabel).joinToString(" "), 12.sp, Modifier.padding(top = 8.dp), color = p.sub)
+                    Marks(record, 20.dp, Modifier.padding(top = 5.dp))
                 }
             }
             Chevron(Modifier.padding(start = 12.dp))
