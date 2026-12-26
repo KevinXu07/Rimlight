@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
+import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.model.Best50
 import com.kevinxu.rimlight.ui.components.LocalToaster
 import com.kevinxu.rimlight.ui.components.Ring
@@ -43,7 +44,7 @@ fun rememberSyncAction(): () -> Unit {
             scope.launch {
                 graph.player.sync()
                     .onSuccess { toaster.show("成绩已同步") }
-                    .onFailure { toaster.show(it.message ?: "同步失败") }
+                    .onFailure { toaster.show(it.explain()) }
             }
         }
     }
@@ -67,6 +68,7 @@ fun SyncButton() {
 @Composable
 fun PullToSync(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val syncing by LocalAppGraph.current.player.syncing.collectAsStateWithLifecycle()
+    val failed by LocalAppGraph.current.player.syncFailed.collectAsStateWithLifecycle()
     val sync = rememberSyncAction()
     // The launch sync runs silently; only a pull shows the refresh header.
     var pulled by remember { mutableStateOf(false) }
@@ -81,7 +83,7 @@ fun PullToSync(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         // style that takes precedence.
         color = Color.Transparent,
         circleSize = 0.dp,
-        refreshTexts = listOf("下拉同步", "松开同步", "正在同步", "已同步"),
+        refreshTexts = listOf("下拉同步", "松开同步", "正在同步", if (failed) "同步失败" else "已同步"),
         refreshTextStyle = TextStyle(Brush.linearGradient(listOf(Mai.palette.sub, Mai.palette.sub)), fontSize = 14.sp),
         modifier = modifier,
         content = content,

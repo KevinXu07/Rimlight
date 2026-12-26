@@ -178,15 +178,17 @@ private fun SignIn(modifier: Modifier) {
     Pane({ navigator.push(Route.Login) }, modifier) { PaneHeading("登录查分器", "同步水鱼或落雪的成绩，查看 B50、弱点分析和完成度") }
 }
 
-/** When the scores were last pulled. Tapping it does so again. */
+/** When the scores were last pulled, or that it didn't work this time. Tapping it does so again. */
 @Composable
 private fun SyncNote(modifier: Modifier) {
     val p = Mai.palette
     val graph = LocalAppGraph.current
     val player by graph.player.player.collectAsStateWithLifecycle()
     val syncing by graph.player.syncing.collectAsStateWithLifecycle()
+    val failed by graph.player.syncFailed.collectAsStateWithLifecycle()
     val sync = rememberSyncAction()
     val syncedAt = player?.data?.syncedAt
+    val color = if (failed && !syncing) p.alert else p.sub
     Row(
         modifier
             .clip(RoundedCornerShape(8.dp))
@@ -198,12 +200,13 @@ private fun SyncNote(modifier: Modifier) {
     ) {
         val text = when {
             syncing -> "正在同步"
+            failed -> "同步失败"
             syncedAt != null -> "${formatTime(syncedAt, shortToday = true)} 同步"
             else -> "同步成绩"
         }
-        Text(text, fontSize = 13.sp, color = p.sub, maxLines = 1)
+        Text(text, fontSize = 13.sp, color = color, maxLines = 1)
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-            if (syncing) Ring(15.dp) else Icon(MiuixIcons.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = p.sub)
+            if (syncing) Ring(15.dp) else Icon(MiuixIcons.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = color)
         }
     }
 }

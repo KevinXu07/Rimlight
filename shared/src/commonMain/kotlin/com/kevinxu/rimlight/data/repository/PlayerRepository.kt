@@ -56,6 +56,11 @@ class PlayerRepository(
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
+    private val _syncFailed = MutableStateFlow(false)
+
+    /** Whether the last sync of whoever is signed in went wrong, so that the scores may be out of date. */
+    val syncFailed: StateFlow<Boolean> = _syncFailed.asStateFlow()
+
     val isLoggedIn: Boolean get() = settings.settings.value.token != null
 
     suspend fun loadCache() {
@@ -88,19 +93,24 @@ class PlayerRepository(
     }
 
     /** Pulls the latest records. */
-    suspend fun sync(): Result<Unit> = attempt {
+    suspend fun sync(): Result<Unit> {
         val before = settings.settings.value
-        val token = checkNotNull(before.token) { "未登录" }
-        _syncing.value = true
-        try {
-            val data = try {
-                fetch(before.prober, token)
-            } catch (e: TokenExpiredException) {
-                fetch(before.prober, renewToken(before) ?: throw e)
-            }
-            // Someone may have signed out or switched accounts in the meantime.
+        // Someone may sign out or switch accounts in the meantime.
+        fun isStillSignedIn(): Boolean {
             val now = settings.settings.value
-            if (now.token != null && now.prober == before.prober && now.currentUser == before.currentUser) store(data)
+            return now.token != null && now.prober == before.prober && now.currentUser == before.currentUser
+        }
+        _syncing.value = true
+        return try {
+            attempt {
+                val token = checkNotNull(before.token) { "Nobody is signed in" }
+                val data = try {
+                    fetch(before.prober, token)
+                } catch (e: TokenExpiredException) {
+                    fetch(before.prober, renewToken(before) ?: throw e)
+                }
+                if (isStillSignedIn()) store(data)
+            }.onFailure { if (isStillSignedIn()) _syncFailed.value = true }
         } finally {
             _syncing.value = false
         }
@@ -148,12 +158,14 @@ class PlayerRepository(
     private suspend fun store(data: PlayerData) {
         files.write(FileStore.PLAYER, AppJson.encodeToString(PlayerData.serializer(), data))
         _player.value = PlayerState(data)
+        _syncFailed.value = false
     }
 
     suspend fun logout() {
         settings.update { it.copy(token = null, currentUser = null) }
         files.delete(FileStore.PLAYER)
         _player.value = null
+        _syncFailed.value = false
     }
 
     private val looks = mutableMapOf<Look, List<LookItem>>()

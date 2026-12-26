@@ -3,6 +3,7 @@ package com.kevinxu.rimlight.ui.settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.kevinxu.rimlight.LocalAppGraph
+import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.remote.DataUpdateInfo
 import com.kevinxu.rimlight.ui.components.LocalToaster
 import com.kevinxu.rimlight.ui.components.PrimaryButton
@@ -35,7 +36,7 @@ fun DataUpdateDialog(info: DataUpdateInfo?, onDone: () -> Unit) {
                 scope.launch {
                     runCatching { graph.songs.applyDataUpdate(target) }
                         .onSuccess { toaster.show("曲目数据已更新到 ${target.dataVersion}") }
-                        .onFailure { toaster.show("更新失败：${it.message ?: "网络错误"}") }
+                        .onFailure { toaster.show("更新失败：${it.explain()}") }
                     downloading = false
                     onDone()
                 }

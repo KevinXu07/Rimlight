@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
+import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.local.Prober
 import com.kevinxu.rimlight.data.local.ThemeMode
 import com.kevinxu.rimlight.data.remote.DataUpdateInfo
@@ -75,7 +76,7 @@ fun SettingsPage(bottomInset: Dp) {
         scope.launch {
             runCatching { block() }
                 .onSuccess(onSuccess)
-                .onFailure { toaster.show("$failure：${it.message ?: "网络错误"}") }
+                .onFailure { toaster.show("$failure：${it.explain()}") }
             busy = null
         }
     }

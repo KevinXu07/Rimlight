@@ -1,5 +1,6 @@
 package com.kevinxu.rimlight.data.repository
 
+import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.local.AppSettings
 import com.kevinxu.rimlight.data.local.FileStore
 import com.kevinxu.rimlight.data.local.Prober
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import okio.FileSystem
 import okio.SYSTEM
 import kotlin.random.Random
@@ -204,6 +206,29 @@ class PlayerRepositoryTest {
         assertEquals(asked, requests.size)
         assertEquals(before, settings.settings.value)
         assertEquals("Me", players.player.value?.data?.profile?.nickname)
+    }
+
+    @Test
+    fun failedSyncsAreKnownUntilOneWorks() = runTest {
+        var answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { fish(it) }
+        val players = repository { answer(it) }
+        players.login(Prober.DivingFish, "me", "pw", remember = true).getOrThrow()
+        assertFalse(players.syncFailed.value)
+
+        answer = { throw IOException("Unable to resolve host \"www.diving-fish.com\"") }
+        assertEquals("连不上服务器，请检查网络或代理", players.sync().exceptionOrNull()?.explain())
+        assertTrue(players.syncFailed.value)
+        assertFalse(players.syncing.value)
+        assertEquals("Me", players.player.value?.data?.profile?.nickname)
+
+        answer = { fish(it) }
+        players.sync().getOrThrow()
+        assertFalse(players.syncFailed.value)
+
+        answer = { respond("<html>Sign in to this Wi-Fi</html>") }
+        assertEquals("服务器的回答读不出来，请稍后再试", players.sync().exceptionOrNull()?.explain())
+        players.logout()
+        assertFalse(players.syncFailed.value)
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
+import com.kevinxu.rimlight.data.explain
 import com.kevinxu.rimlight.data.local.Prober
 import com.kevinxu.rimlight.data.local.SavedAccount
 import com.kevinxu.rimlight.data.remote.LxnsApi
@@ -64,7 +65,7 @@ fun LoginScreen() {
                     toaster.show("登录成功")
                     navigator.pop()
                 }
-                .onFailure { toaster.show(it.message ?: "登录失败") }
+                .onFailure { toaster.show(it.explain()) }
             loading = false
         }
     }
