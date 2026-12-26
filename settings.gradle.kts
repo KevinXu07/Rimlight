@@ -1,4 +1,4 @@
-rootProject.name = "ReMaimaiData"
+rootProject.name = "Rimlight"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 

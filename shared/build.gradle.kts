@@ -10,7 +10,7 @@ kotlin {
     jvmToolchain(21)
 
     android {
-        namespace = "com.kevinxu.remaidata.shared"
+        namespace = "com.kevinxu.rimlight.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources.enable = true
@@ -82,5 +82,5 @@ kotlin {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "com.kevinxu.remaidata.resources"
+    packageOfResClass = "com.kevinxu.rimlight.resources"
 }

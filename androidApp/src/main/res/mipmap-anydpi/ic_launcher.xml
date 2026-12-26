@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launchers show the middle two thirds of an adaptive icon, so the inset lets them show the whole picture. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/launcher_surround" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/launcher_picture"
+            android:inset="16.667%" />
+    </foreground>
+</adaptive-icon>

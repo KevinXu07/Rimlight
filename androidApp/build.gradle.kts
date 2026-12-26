@@ -8,11 +8,11 @@ kotlin {
 }
 
 android {
-    namespace = "com.kevinxu.remaidata"
+    namespace = "com.kevinxu.rimlight"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.kevinxu.remaidata"
+        applicationId = "com.kevinxu.rimlight"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 2

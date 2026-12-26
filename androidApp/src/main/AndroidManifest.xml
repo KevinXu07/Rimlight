@@ -12,7 +12,7 @@
         android:maxSdkVersion="28" />
 
     <application
-        android:name=".MaimaiApplication"
+        android:name=".RimlightApplication"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
@@ -20,7 +20,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ReMaimaiData">
+        android:theme="@style/Theme.Rimlight">
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode"

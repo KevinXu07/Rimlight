@@ -1,6 +1,6 @@
-# Re:MaimaiData
+# Rimlight
 
-为舞萌DX 玩家打造的曲目与成绩工具 —— [PaperPig/MaimaiData](https://github.com/PaperPig/MaimaiData) 的跨平台重置版。
+为舞萌DX 玩家打造的曲目与成绩工具，由 [PaperPig/MaimaiData](https://github.com/PaperPig/MaimaiData) 重写而来。
 
 基于 **Compose Multiplatform** 与 **[MiuiX](https://github.com/compose-miuix-ui/miuix)**，一套代码同时运行在 **Android** 与 **iOS** 上。
 
