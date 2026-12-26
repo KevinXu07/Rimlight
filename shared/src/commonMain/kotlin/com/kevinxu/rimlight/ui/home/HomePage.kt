@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.Analysis
 import com.kevinxu.rimlight.data.model.Best50
+import com.kevinxu.rimlight.data.model.DayOfGains
 import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.data.model.GOAL_SIZE
 import com.kevinxu.rimlight.data.model.GameVersion
@@ -41,11 +42,13 @@ import com.kevinxu.rimlight.data.model.PatternForm
 import com.kevinxu.rimlight.data.model.Plan
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.model.Suggestion
+import com.kevinxu.rimlight.data.repository.SongLibrary
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.components.ownSwipes
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.scores.PullToSync
+import com.kevinxu.rimlight.ui.scores.dayLabel
 import com.kevinxu.rimlight.ui.scores.rememberBest50
 import com.kevinxu.rimlight.ui.scores.rememberSyncAction
 import com.kevinxu.rimlight.ui.settings.formatTime
@@ -66,6 +69,9 @@ import kotlin.math.abs
 /** How many songs a strip shows; whoever wants more of them has the library for that. */
 private const val STRIP_SIZE = 12
 private const val STRIP_COLUMNS = 6
+
+/** How many jackets stand for the charts that got better. */
+private const val GAINS_SIZE = 3
 
 private const val PICK_NOTE = "不知道打什么，就抽一首"
 
@@ -104,6 +110,8 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, onBrowse:
     val latest = remember(library) { library?.songs.orEmpty().filter { it.isNew && !it.isUtage }.take(STRIP_SIZE) }
     val versions = remember(library, signedIn) { if (signedIn) emptyList() else library?.songs.orEmpty().sizesByVersion() }
     val best = rememberBest50()
+    val history by graph.player.history.collectAsStateWithLifecycle()
+    val gains = remember(history) { history?.days()?.firstOrNull() }
     val plan = plans?.played
     // Its place is kept while the charts are worked out.
     val hasNext = signedIn && best != null && plan?.charts?.isEmpty() != true
@@ -127,6 +135,7 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, onBrowse:
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                         Screen(signedIn, color, Modifier.fillMaxWidth())
                         if (signedIn) Total(best, plan, color, Modifier.fillMaxWidth().weight(1f))
+                        if (gains != null) LatestGains(gains, color, Modifier.fillMaxWidth())
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                         if (signedIn) {
@@ -144,6 +153,7 @@ private fun HomeList(signedIn: Boolean, color: Color, bottomInset: Dp, onBrowse:
             item(key = "screen") { Screen(signedIn, color, inner) }
             if (signedIn) {
                 item(key = "total") { Total(best, plan, color, inner.padding(top = PaneGap)) }
+                if (gains != null) item(key = "gains") { LatestGains(gains, color, inner.padding(top = PaneGap).animateItem()) }
                 if (hasNext) item(key = "next") { next() }
                 item(key = "standing") { Standing(color, inner.padding(top = if (hasNext) 26.dp else PaneGap)) }
                 item(key = "progress") { Progresses(color, inner.padding(top = PaneGap)) }
@@ -238,6 +248,40 @@ private fun Total(best: Best50?, plan: Plan?, color: Color, modifier: Modifier) 
                 Num("$from", 11.sp, color = p.sub)
                 Num("$to", 11.sp, color = p.sub)
             }
+        }
+    }
+}
+
+/** The songs whose jackets are shown of a day. */
+internal fun DayOfGains.jackets(library: SongLibrary?): List<Song> =
+    improvements.mapNotNull { library?.byId?.get(it.after.songId) }.distinct().take(GAINS_SIZE)
+
+/** The last day that brought something new. */
+@Composable
+private fun LatestGains(day: DayOfGains, color: Color, modifier: Modifier) {
+    val p = Mai.palette
+    val navigator = LocalNavigator.current
+    val library by LocalAppGraph.current.songs.library.collectAsStateWithLifecycle()
+    val songs = remember(day, library) { day.jackets(library) }
+    Pane({ navigator.push(Route.Changes) }, modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(dayLabel(day.date), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.sub, maxLines = 1)
+                Text(
+                    "刷新 ${day.improvements.size} 首",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                songs.forEach { SongCover(it, Modifier.size(38.dp)) }
+            }
+            if (day.gain > 0) Num("+${day.gain}", 22.sp, Modifier.padding(start = 14.dp), color = color)
+            Chevron(Modifier.padding(start = 6.dp))
         }
     }
 }

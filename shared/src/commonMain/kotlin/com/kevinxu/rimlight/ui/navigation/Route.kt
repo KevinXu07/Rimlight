@@ -13,6 +13,7 @@ sealed interface Route : NavKey {
     @Serializable data class CoverViewer(val songId: Int) : Route
     @Serializable data object Login : Route
     @Serializable data object Scores : Route
+    @Serializable data object Changes : Route
     @Serializable data object Suggestions : Route
     @Serializable data object Strengths : Route
     @Serializable data class Pattern(val id: Int) : Route

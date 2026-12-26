@@ -54,6 +54,7 @@ fun LoginScreen() {
     var key by rememberSaveable { mutableStateOf("") }
     var remember by rememberSaveable { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf<SavedAccount?>(null) }
 
     fun signIn(prober: Prober, username: String, secret: String, remember: Boolean) {
         if (loading) return
@@ -156,7 +157,7 @@ fun LoginScreen() {
                             note = account.prober.label + if (settings.isCurrent(account)) "，正在使用" else "",
                             onClick = { use(account) },
                         ) {
-                            IconButton(onClick = { graph.player.forgetAccount(account) }, modifier = Modifier.offset(x = 11.dp)) {
+                            IconButton(onClick = { leaving = account }, modifier = Modifier.offset(x = 11.dp)) {
                                 Icon(MiuixIcons.Close, contentDescription = "删除账号 ${account.label}", Modifier.size(18.dp), tint = Mai.palette.sub)
                             }
                         }
@@ -164,6 +165,23 @@ fun LoginScreen() {
                 }
             }
         }
+    }
+    ForgetDialog(leaving, onDismiss = { leaving = null }) { account ->
+        leaving = null
+        scope.launch { graph.player.forgetAccount(account) }
+    }
+}
+
+/** What was recorded of an account cannot be had again. */
+@Composable
+private fun ForgetDialog(account: SavedAccount?, onDismiss: () -> Unit, onConfirm: (SavedAccount) -> Unit) {
+    // Still named while the dialog goes away.
+    var last by remember { mutableStateOf(account) }
+    if (account != null) SideEffect { last = account }
+    val name = (account ?: last)?.label.orEmpty()
+    Question(account != null, "删除账号 $name", "保存的登录信息和成绩变化的记录会一起删除，不能恢复", onDismiss) {
+        QuietButton("取消", onDismiss, Modifier.weight(1f))
+        PrimaryButton("删除", { account?.let(onConfirm) }, Modifier.weight(1f))
     }
 }
 

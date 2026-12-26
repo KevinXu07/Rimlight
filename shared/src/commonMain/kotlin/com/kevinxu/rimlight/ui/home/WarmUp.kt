@@ -22,7 +22,8 @@ internal suspend fun warmUpHome(graph: AppGraph, context: PlatformContext) {
     val looks = listOf(Look.Board, Look.Plate, Look.Avatar).mapNotNull { look ->
         outfit.id(look)?.takeIf { it != Outfit.Default.id(look) }?.let(look::url)
     }
-    val jackets = graph.plans.value?.played?.charts.orEmpty().take(GOAL_SIZE).map { it.song.coverUrl }
+    val improved = graph.player.history.value?.days()?.firstOrNull()?.jackets(graph.songs.library.value).orEmpty()
+    val jackets = (improved + graph.plans.value?.played?.charts.orEmpty().take(GOAL_SIZE).map { it.song }).map { it.coverUrl }
     val loader = SingletonImageLoader.get(context)
     withTimeoutOrNull(PATIENCE_MS) {
         coroutineScope {

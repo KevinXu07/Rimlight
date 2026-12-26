@@ -6,6 +6,8 @@ import com.kevinxu.rimlight.data.local.FileStore
 import com.kevinxu.rimlight.data.local.Prober
 import com.kevinxu.rimlight.data.local.SavedAccount
 import com.kevinxu.rimlight.data.local.SettingsStore
+import com.kevinxu.rimlight.data.model.Gains
+import com.kevinxu.rimlight.data.model.History
 import com.kevinxu.rimlight.data.model.Look
 import com.kevinxu.rimlight.data.model.LookItem
 import com.kevinxu.rimlight.data.model.PlayerData
@@ -28,10 +30,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** How long the scores may wait for the name of a plate to be looked up. */
 private val PLATE_PATIENCE = 8.seconds
+
+/** Scores older than this may have changed: it is about how long a credit lasts. */
+private val FRESH = 10.minutes
 
 @Immutable
 class PlayerState(val data: PlayerData) {
@@ -61,12 +67,28 @@ class PlayerRepository(
     /** Whether the last sync of whoever is signed in went wrong, so that the scores may be out of date. */
     val syncFailed: StateFlow<Boolean> = _syncFailed.asStateFlow()
 
+    private val histories = HistoryRepository(files)
+
+    /** What the scores of whoever is signed in were like before. */
+    val history: StateFlow<History?> = histories.history
+
     val isLoggedIn: Boolean get() = settings.settings.value.token != null
 
+    /** Whether it is worth asking for the scores once more, for someone who comes back to the app. */
+    val isOutdated: Boolean
+        get() {
+            val syncedAt = _player.value?.data?.syncedAt ?: return isLoggedIn
+            val age = Clock.System.now().toEpochMilliseconds() - syncedAt
+            // The clock may have been set back.
+            return isLoggedIn && (_syncFailed.value || age !in 0..FRESH.inWholeMilliseconds)
+        }
+
     suspend fun loadCache() {
-        if (settings.settings.value.token == null) return
-        val raw = files.read(FileStore.PLAYER) ?: return
-        runCatching { AppJson.decodeFromString<PlayerData>(raw) }.onSuccess { _player.value = PlayerState(it) }
+        val signedIn = settings.settings.value
+        if (signedIn.token == null) return
+        val saved = files.read(FileStore.PLAYER)?.let { raw -> runCatching { AppJson.decodeFromString<PlayerData>(raw) }.getOrNull() }
+        histories.open(signedIn.prober, signedIn.currentUser.orEmpty(), saved)
+        if (saved != null) _player.value = PlayerState(saved)
     }
 
     /** Signs in to [prober]; on LXNS [secret] is the API key, and [username] doesn't matter. */
@@ -92,8 +114,8 @@ class PlayerRepository(
         store(data)
     }
 
-    /** Pulls the latest records. */
-    suspend fun sync(): Result<Unit> {
+    /** Pulls the latest records, and gives what got better in them. Null if nothing did. */
+    suspend fun sync(): Result<Gains?> {
         val before = settings.settings.value
         // Someone may sign out or switch accounts in the meantime.
         fun isStillSignedIn(): Boolean {
@@ -109,7 +131,7 @@ class PlayerRepository(
                 } catch (e: TokenExpiredException) {
                     fetch(before.prober, renewToken(before) ?: throw e)
                 }
-                if (isStillSignedIn()) store(data)
+                if (isStillSignedIn()) store(data) else null
             }.onFailure { if (isStillSignedIn()) _syncFailed.value = true }
         } finally {
             _syncing.value = false
@@ -155,16 +177,24 @@ class PlayerRepository(
     private fun playerData(profile: PlayerProfile, records: List<Record>) =
         PlayerData(profile, records, Clock.System.now().toEpochMilliseconds())
 
-    private suspend fun store(data: PlayerData) {
+    private suspend fun store(data: PlayerData): Gains? {
+        val signedIn = settings.settings.value
+        val songs = library.value?.byId.orEmpty()
+        val gains = histories.add(signedIn.prober, signedIn.currentUser.orEmpty(), data) { songs[it]?.isNew }
         files.write(FileStore.PLAYER, AppJson.encodeToString(PlayerData.serializer(), data))
         _player.value = PlayerState(data)
         _syncFailed.value = false
+        return gains
     }
 
+    /** What was recorded of the account stays for the next time, unless it is no longer among those that can be chosen. */
     suspend fun logout() {
+        val signedIn = settings.settings.value
+        if (signedIn.currentAccount == null) histories.delete(signedIn.prober, signedIn.currentUser.orEmpty())
         settings.update { it.copy(token = null, currentUser = null) }
         files.delete(FileStore.PLAYER)
         _player.value = null
+        histories.close()
         _syncFailed.value = false
     }
 
@@ -174,16 +204,19 @@ class PlayerRepository(
     suspend fun looks(look: Look): List<LookItem> = looks[look]
         ?: lxns.fetchLooks(look, today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()).also { looks[look] = it }
 
-    fun forgetAccount(account: SavedAccount) = settings.update { s ->
-        s.copy(accounts = s.accounts.filterNot { it.isSameAs(account) })
+    /** Also takes what was recorded of it. While it is still signed in, that begins anew. */
+    suspend fun forgetAccount(account: SavedAccount) {
+        settings.update { s -> s.copy(accounts = s.accounts.filterNot { it.isSameAs(account) }) }
+        histories.delete(account.prober, account.username)
+        val signedIn = settings.settings.value
+        if (signedIn.isCurrent(account)) histories.open(account.prober, account.username, _player.value?.data)
     }
 
     private fun SavedAccount.isSameAs(other: SavedAccount) = prober == other.prober && username == other.username
 
     /** Like [runCatching], but a cancelled caller is not a failure to report. */
-    private suspend fun attempt(block: suspend () -> Unit): Result<Unit> = try {
-        block()
-        Result.success(Unit)
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

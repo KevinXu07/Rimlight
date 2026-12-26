@@ -248,7 +248,7 @@ private fun DrawScope.miniature(colors: Palette) {
 
 @Composable
 private fun LogoutDialog(show: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    Question(show, "退出登录", "本机的成绩会删除，重新登录后再同步", onDismiss) {
+    Question(show, "退出登录", "重新登录后才能看到成绩，变化记录会保留", onDismiss) {
         QuietButton("取消", onDismiss, Modifier.weight(1f))
         PrimaryButton("退出", onConfirm, Modifier.weight(1f))
     }

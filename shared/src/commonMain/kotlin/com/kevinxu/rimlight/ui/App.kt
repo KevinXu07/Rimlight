@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.compose.LocalPlatformContext
@@ -37,6 +39,7 @@ import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.home.LooksScreen
 import com.kevinxu.rimlight.ui.home.warmUpHome
 import com.kevinxu.rimlight.ui.scores.Best50PictureScreen
+import com.kevinxu.rimlight.ui.scores.ChangesScreen
 import com.kevinxu.rimlight.ui.scores.LoginScreen
 import com.kevinxu.rimlight.ui.scores.PatternScreen
 import com.kevinxu.rimlight.ui.scores.ScoresScreen
@@ -84,6 +87,8 @@ fun App(appVersion: String) {
             .crossfade(180)
             .build()
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { graph.onReturn() }
 
     val toaster = remember { Toaster() }
     val systemBar = remember { SystemBarState() }
@@ -143,6 +148,7 @@ private fun AppNavHost() {
             entry<Route.Login>(transition = NavTransitions.Modal) { LoginScreen() }
             entry<Route.Best50Picture>(swipeDismiss = swipeBack) { Best50PictureScreen() }
             entry<Route.Scores>(swipeDismiss = swipeBack) { ScoresScreen() }
+            entry<Route.Changes>(swipeDismiss = swipeBack) { ChangesScreen() }
             entry<Route.Suggestions>(swipeDismiss = swipeBack) { SuggestionsScreen() }
             entry<Route.Strengths>(swipeDismiss = swipeBack) { StrengthsScreen() }
             entry<Route.Pattern>(swipeDismiss = swipeBack) { PatternScreen(it.id) }

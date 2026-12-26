@@ -231,6 +231,65 @@ class PlayerRepositoryTest {
         assertFalse(players.syncFailed.value)
     }
 
+    /** The records of [FISH_RECORDS] with another achievement. */
+    private fun MockRequestHandleScope.fish(request: HttpRequestData, achievements: Double) =
+        if (request.url.encodedPath.endsWith("/login")) fish(request) else respond(FISH_RECORDS.replace("100.1", "$achievements"))
+
+    @Test
+    fun whatGotBetterIsKeptPerAccount() = runTest {
+        var achievements = 98.0
+        val players = repository { if (it.url.host == "maimai.lxns.net") lxns(it) else fish(it, achievements) }
+        players.login(Prober.DivingFish, "me", "pw", remember = true).getOrThrow()
+        assertNull(players.sync().getOrThrow())
+
+        achievements = 99.0
+        val gains = assertNotNull(players.sync().getOrThrow())
+        assertEquals(98.0 to 99.0, gains.improvements.single().run { before?.achievements to after.achievements })
+        assertNull(players.sync().getOrThrow())
+
+        // Someone else has a history of their own, and signing out does not end it.
+        players.login(Prober.Lxns, "", KEY, remember = true).getOrThrow()
+        assertEquals(emptyList(), players.history.value?.gains)
+        players.logout()
+        assertNull(players.history.value)
+        achievements = 100.0
+        players.login(Prober.DivingFish, "me", "pw", remember = true).getOrThrow()
+        assertEquals(listOf(99.0, 100.0), players.history.value?.gains?.map { it.improvements.single().after.achievements })
+
+        val reopened = repository { fish(it, achievements) }.apply { loadCache() }
+        assertEquals(players.history.value, reopened.history.value)
+        players.forgetAccount(SavedAccount("me"))
+        assertEquals(emptyList(), players.history.value?.gains)
+        players.logout()
+        assertEquals(listOf("history-lxns"), FileSystem.SYSTEM.list(root).map { it.name.substringBeforeLast('-') }.filter { it.startsWith("history") })
+    }
+
+    @Test
+    fun scoresFromBeforeThereWasAHistoryAreWhereItBegins() = runTest {
+        repository { fish(it, 98.0) }.login(Prober.DivingFish, "me", "pw", remember = true).getOrThrow()
+        FileSystem.SYSTEM.list(root).filter { it.name.startsWith("history-") }.forEach { FileSystem.SYSTEM.delete(it) }
+
+        val players = repository { fish(it, 99.0) }.apply { loadCache() }
+        assertEquals(1, players.sync().getOrThrow()?.improvements?.size)
+    }
+
+    @Test
+    fun freshScoresAreNotAskedForAgain() = runTest {
+        var online = true
+        val players = repository { if (online) fish(it) else throw IOException("offline") }
+        assertFalse(players.isOutdated)
+        players.login(Prober.DivingFish, "me", "pw", remember = true).getOrThrow()
+        assertFalse(players.isOutdated)
+        online = false
+        players.sync()
+        assertTrue(players.isOutdated)
+
+        val saved = assertNotNull(files.read(FileStore.PLAYER))
+        val syncedAt = assertNotNull(players.player.value).data.syncedAt
+        files.write(FileStore.PLAYER, saved.replace("$syncedAt", "${syncedAt - 11 * 60_000}"))
+        assertTrue(repository { fish(it) }.apply { loadCache() }.isOutdated)
+    }
+
     @Test
     fun accountsOfBothProbersAreKeptSideBySide() = runTest {
         val players = repository { both(it) }

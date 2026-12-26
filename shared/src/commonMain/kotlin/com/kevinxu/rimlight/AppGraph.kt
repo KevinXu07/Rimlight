@@ -98,6 +98,12 @@ class AppGraph private constructor() {
         }
     }
 
+    /** Someone comes back to the app, perhaps from playing. It can stay in memory for days, and only syncs by itself when it starts. */
+    fun onReturn() {
+        if (!opened.isCompleted || player.syncing.value || !player.isOutdated) return
+        scope.launch { player.sync() }
+    }
+
     companion object {
         private const val PATIENCE_MS = 800L
 

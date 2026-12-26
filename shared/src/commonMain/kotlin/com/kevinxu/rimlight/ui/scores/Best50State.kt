@@ -43,7 +43,7 @@ fun rememberSyncAction(): () -> Unit {
         {
             scope.launch {
                 graph.player.sync()
-                    .onSuccess { toaster.show("成绩已同步") }
+                    .onSuccess { toaster.show(it.inWords()) }
                     .onFailure { toaster.show(it.explain()) }
             }
         }

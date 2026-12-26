@@ -63,7 +63,16 @@ fun ScoresScreen() {
                 item(key = "total", span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp, bottom = 10.dp)) {
                         Text(profile.nickname.ifBlank { profile.username }, fontSize = 15.sp, color = Mai.palette.sub, maxLines = 1)
-                        CountingNum(best.total, 44.sp, Modifier.padding(top = 2.dp).opticalStart(44.sp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CountingNum(best.total, 44.sp, Modifier.weight(1f).padding(top = 2.dp).opticalStart(44.sp))
+                            Row(
+                                Modifier.clickableNoRipple { navigator.push(Route.Changes) }.heightIn(min = 44.dp).padding(start = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("成绩变化", fontSize = 14.sp, color = Mai.palette.ink)
+                                Chevron(Modifier.padding(start = 2.dp))
+                            }
+                        }
                     }
                 }
                 val list = if (showNew) best.new else best.old
