@@ -34,8 +34,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-/** The jackets of brand-new songs come from a slow server; after this long the picture goes without them. */
-private const val COVER_TIMEOUT_MS = 20_000L
+/** How long to wait for the next picture; the jackets of brand-new songs come from a slow server. */
+private const val COVER_PATIENCE_MS = 20_000L
 
 private enum class Action { Save, Share }
 
@@ -117,9 +117,12 @@ fun Best50PictureScreen() {
 private class PictureSheet(val layer: GraphicsLayer) {
     val settled = mutableStateSetOf<Any>()
 
-    /** With [parts] on it, or as many of them as there are by then. */
+    /** With [parts] on it, or as many of them as there are once no more come in. */
     suspend fun finished(parts: Set<Any>): ImageBitmap {
-        withTimeoutOrNull(COVER_TIMEOUT_MS) { snapshotFlow { settled.containsAll(parts) }.first { it } }
+        while (!settled.containsAll(parts)) {
+            val before = settled.size
+            withTimeoutOrNull(COVER_PATIENCE_MS) { snapshotFlow { settled.size }.first { it > before } } ?: break
+        }
         delay(300) // the last jacket is still fading in
         return layer.toImageBitmap()
     }
