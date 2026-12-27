@@ -36,6 +36,7 @@ private val Credits = listOf(
     Credit("Daozhu1007/RhythmAlign", "音画对齐的算法，PolyForm Noncommercial 1.0.0，仅限非商业使用", "https://github.com/Daozhu1007/RhythmAlign"),
     Credit("PaddlePaddle/PaddleOCR", "识别成绩页曲名的 PP-OCRv6 模型，Apache License 2.0", "https://github.com/PaddlePaddle/PaddleOCR"),
     Credit("compose-miuix-ui/miuix", "界面组件", "https://github.com/compose-miuix-ui/miuix"),
+    Credit("Kyant0/AndroidLiquidGlass", "底栏的液态玻璃效果，Apache License 2.0", "https://github.com/Kyant0/AndroidLiquidGlass"),
     Credit("EkType/Baloo2", "数字字体，SIL Open Font License 1.1", "https://github.com/EkType/Baloo2"),
 )
 

@@ -71,6 +71,7 @@ iosApp/       iOS 应用壳（Xcode 工程）
 - [Daozhu1007/RhythmAlign](https://github.com/Daozhu1007/RhythmAlign) —— 音画对齐的算法
 - [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) —— 识别成绩页曲名的 PP-OCRv6 模型（Apache License 2.0），这里压缩为 8 位权重并裁剪了字表
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) —— UI 组件库
+- [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) —— 底栏的液态玻璃效果，经 MiuiX 的示例改写
 
 ## 许可证
 

@@ -26,7 +26,6 @@ import com.kevinxu.rimlight.ui.songs.SongsPage
 import com.kevinxu.rimlight.ui.theme.Mai
 import com.kevinxu.rimlight.ui.theme.OnGlow
 import com.kevinxu.rimlight.ui.tools.ToolsPage
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,7 +77,7 @@ fun MainScreen() {
             if (hasSystemBottomBar) {
                 Spacer(Modifier.height(systemBarHeight()))
             } else {
-                BottomBar(backdrop, tabs.selected, tabs::nearness, tabs::select)
+                BottomBar(backdrop, tabs.selected, tabs::place, tabs::select)
             }
         },
     ) { inner ->
@@ -162,9 +161,11 @@ private class TabState(val pagerState: PagerState, private val scope: CoroutineS
         if (!moving) selected = Tab.entries[pagerState.currentPage]
     }
 
-    /** 1 on the page itself, 0 from a full page away. */
-    fun nearness(tab: Tab): Float =
-        (1f - abs(pagerState.currentPage + pagerState.currentPageOffsetFraction - tab.ordinal)).coerceIn(0f, 1f)
+    /** What is to be marked as selected, in tabs from the first: between two of them while someone swipes. */
+    fun place(): Float {
+        val isSwiped = pagerState.isScrollInProgress && !moving
+        return if (isSwiped) pagerState.currentPage + pagerState.currentPageOffsetFraction else selected.ordinal.toFloat()
+    }
 }
 
 @Composable
