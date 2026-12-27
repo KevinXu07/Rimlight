@@ -1,6 +1,9 @@
 package com.kevinxu.rimlight
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.kevinxu.rimlight.data.align.AlignWork
+import com.kevinxu.rimlight.data.align.createAlignWork
+import com.kevinxu.rimlight.data.contest.ContestStore
 import com.kevinxu.rimlight.data.local.FileStore
 import com.kevinxu.rimlight.data.local.SettingsStore
 import com.kevinxu.rimlight.data.model.Analysis
@@ -11,6 +14,7 @@ import com.kevinxu.rimlight.data.remote.MaimaiApi
 import com.kevinxu.rimlight.data.repository.PlayerRepository
 import com.kevinxu.rimlight.data.repository.SongRepository
 import com.kevinxu.rimlight.platform.createSecretStore
+import com.kevinxu.rimlight.scan.Scanner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +40,13 @@ class AppGraph private constructor() {
     val settings = SettingsStore(files, createSecretStore(), scope)
     val songs = SongRepository(api, files, settings)
     val player = PlayerRepository(api, LxnsApi(api.client), files, settings, songs.library)
+
+    /** Only for those who hold one, so it is not read before it is needed. */
+    val contest: ContestStore by lazy { ContestStore(files, scope) }
+    val scanner: Scanner by lazy { Scanner() }
+
+    /** Null where the app cannot work on videos. */
+    val align: AlignWork? by lazy { createAlignWork(scope) }
 
     /** Null until worked out. Shared, as several pages show parts of it. */
     val analysis: StateFlow<Analysis?> = combine(

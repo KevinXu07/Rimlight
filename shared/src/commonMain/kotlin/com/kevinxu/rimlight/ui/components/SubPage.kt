@@ -38,9 +38,12 @@ fun SubPage(
     listState: LazyListState = rememberLazyListState(),
     maxWidth: Dp = ReadingWidth,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Sheets and questions. They are drawn on top of the page, but only if they are part of it. */
+    dialogs: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     SubPageFrame(title, titleAlpha, actions) {
+        dialogs()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth().weight(1f).imePadding().overScrollVertical(),

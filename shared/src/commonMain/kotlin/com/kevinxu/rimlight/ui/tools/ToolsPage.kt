@@ -31,6 +31,10 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
             second = { Pane({ navigator.push(Route.FinaleConverter) }, it) { PaneHeading("FiNALE 换算", "旧框成绩换达成率") } },
         )
     }
+    val aligns = LocalAppGraph.current.align != null
+    val gatherings = @Composable {
+        if (aligns) SideBySide(first = { AlignPane(it) }, second = { ContestPane(it) }) else ContestPane(Modifier.fillMaxWidth())
+    }
     val pickers = @Composable {
         SideBySide(first = { RandomPickPane("按条件抽一首", it) }, second = { Picture(it) })
     }
@@ -44,18 +48,21 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
             when {
                 !signedIn -> Column(board, verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                     RandomPickPane("指定难度和流派，抽一首来打", Modifier.fillMaxWidth(), across = true)
+                    gatherings()
                     calculators()
                 }
                 isWide() -> Row(board.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PaneGap)) {
                     Suggested(color, Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                         pickers()
+                        gatherings()
                         calculators()
                     }
                 }
                 else -> Column(board, verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                     Suggested(color, Modifier.fillMaxWidth())
                     pickers()
+                    gatherings()
                     calculators()
                 }
             }
@@ -84,6 +91,30 @@ private fun Suggested(color: Color, modifier: Modifier) {
         }
         JacketRow(charts?.map { it.song }, GOAL_SIZE, Modifier.padding(top = 12.dp))
     }
+}
+
+/** Says what it is busy with, since that goes on when the page is left. */
+@Composable
+private fun AlignPane(modifier: Modifier) {
+    val navigator = LocalNavigator.current
+    val busy = LocalAppGraph.current.align?.run { state.collectAsStateWithLifecycle().value.busy }
+    Pane({ navigator.push(Route.Align) }, modifier) { PaneHeading("音画对齐", busy?.let { "正在${it.label}" } ?: "手元配上干净的音乐") }
+}
+
+/** Tells how far the contest is, if there is one. */
+@Composable
+private fun ContestPane(modifier: Modifier) {
+    val navigator = LocalNavigator.current
+    val contest by LocalAppGraph.current.contest.contest.collectAsStateWithLifecycle()
+    val event = contest?.event
+    val bracket = event?.bracket
+    val note = when {
+        event == null -> "排名、赛制、拍照录成绩"
+        bracket == null -> "刷分赛进行中"
+        bracket.isOver -> "冠军 ${contest?.nameOf(bracket.places.first().second)}"
+        else -> "${bracket.matches.count { it.isReady }} 场可以打"
+    }
+    Pane({ navigator.push(Route.Contest) }, modifier) { PaneHeading("比赛", note) }
 }
 
 /** With the best 50 as small as they are on the picture. */

@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /** How many different jackets go by. */
-private const val DECK = 16
+internal const val DECK = 16
 
 /** How many are in sight on either side of the one in the middle. */
 private const val AROUND = 2
@@ -206,7 +206,7 @@ fun RandomPickScreen(from: PickSource? = null) {
 
 /** A row of jackets that rolls on to the next one drawn. It only ever gets longer, so whatever is in sight stays. */
 @Stable
-private class Reel {
+internal class Reel {
     val slots = mutableStateListOf<Song>()
 
     /** The slot in the middle; between two of them while [rolling]. */
@@ -257,7 +257,7 @@ private class Reel {
 }
 
 @Composable
-private fun Covers(reel: Reel, shown: SongHit?, size: Dp, onOpen: () -> Unit) {
+internal fun Covers(reel: Reel, shown: SongHit?, size: Dp, onOpen: () -> Unit) {
     val middle by remember { derivedStateOf { floor(reel.position).toInt() } }
     // The others step back once the reel stands still.
     val still by animateFloatAsState(if (reel.rolling) 0f else 1f, tween(if (reel.rolling) 160 else 420), label = "reelStill")

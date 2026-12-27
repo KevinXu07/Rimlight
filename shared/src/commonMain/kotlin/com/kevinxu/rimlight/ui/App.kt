@@ -47,8 +47,16 @@ import com.kevinxu.rimlight.ui.scores.ShortScreen
 import com.kevinxu.rimlight.ui.scores.StrengthsScreen
 import com.kevinxu.rimlight.ui.scores.SuggestionsScreen
 import com.kevinxu.rimlight.ui.settings.AboutScreen
+import com.kevinxu.rimlight.ui.align.AlignScreen
 import com.kevinxu.rimlight.ui.components.LocalToaster
 import com.kevinxu.rimlight.ui.components.ToastHost
+import com.kevinxu.rimlight.ui.contest.ContestDrawScreen
+import com.kevinxu.rimlight.ui.contest.ContestEntryScreen
+import com.kevinxu.rimlight.ui.contest.ContestMatchScreen
+import com.kevinxu.rimlight.ui.contest.ContestPlayersScreen
+import com.kevinxu.rimlight.ui.contest.ContestPoolScreen
+import com.kevinxu.rimlight.ui.contest.ContestScreen
+import com.kevinxu.rimlight.ui.contest.ContestSetupScreen
 import com.kevinxu.rimlight.ui.components.Toaster
 import com.kevinxu.rimlight.ui.theme.AppTheme
 import com.kevinxu.rimlight.ui.tools.FinaleConverterScreen
@@ -162,6 +170,14 @@ private fun AppNavHost() {
             entry<Route.Plate>(swipeDismiss = swipeBack) { PlateScreen(it.set, it.goal) }
             entry<Route.Level>(swipeDismiss = swipeBack) { LevelScreen(it.level, it.goal) }
             entry<Route.RandomPick>(swipeDismiss = swipeBack) { RandomPickScreen(it.from) }
+            entry<Route.Align>(swipeDismiss = swipeBack) { AlignScreen() }
+            entry<Route.Contest>(swipeDismiss = swipeBack) { ContestScreen() }
+            entry<Route.ContestPlayers>(swipeDismiss = swipeBack) { ContestPlayersScreen() }
+            entry<Route.ContestSetup>(swipeDismiss = swipeBack) { ContestSetupScreen() }
+            entry<Route.ContestPool>(swipeDismiss = swipeBack) { ContestPoolScreen() }
+            entry<Route.ContestMatch>(swipeDismiss = swipeBack) { ContestMatchScreen(it.id) }
+            entry<Route.ContestDraw>(swipeDismiss = swipeBack) { ContestDrawScreen(it.match, it.place) }
+            entry<Route.ContestEntry>(swipeDismiss = swipeBack) { ContestEntryScreen(it) }
             entry<Route.Looks>(swipeDismiss = swipeBack) { LooksScreen() }
             entry<Route.About>(swipeDismiss = swipeBack) { AboutScreen() }
         }
