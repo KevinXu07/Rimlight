@@ -81,14 +81,17 @@ class PageReader(marks: ByteArray, weights: ByteArray, characters: String, title
     }
 
     /**
-     * If a column does not add up, reads all of it once more, cut out a little differently. Only takes that if it adds
-     * up then. Never works out a value from the others, since that would hide a wrong one.
+     * If a column does not add up, first forgives what comes after a rate, then reads all of it once more, cut out a
+     * little differently. Only takes that if it adds up then. Never works out a value from the others, since that would
+     * hide a wrong one.
      */
     private suspend fun readAgain(tracks: List<Fields>, total: Fields) = coroutineScope {
         val all = tracks + total
         if (!addUp(tracks.map { it.score.rate }, total.score.rate)) {
-            val rates = all.map { async { it.rateAgain() } }.awaitAll()
-            if (addUp(rates.dropLast(1), rates.last())) all.forEachIndexed { i, fields -> fields.score = fields.score.copy(rate = rates[i]) }
+            fun take(rates: List<Int?>): Boolean = addUp(rates.dropLast(1), rates.last()).also { isRight ->
+                if (isRight) all.forEachIndexed { i, fields -> fields.score = fields.score.copy(rate = rates[i]) }
+            }
+            take(all.map { it.forgivenRate() }) || take(all.map { async { it.rateAgain() } }.awaitAll())
         }
         if (!addUp(tracks.map { it.score.dx }, total.score.dx)) {
             val dx = all.map { async { it.dxAgain() } }.awaitAll()
@@ -100,30 +103,37 @@ class PageReader(marks: ByteArray, weights: ByteArray, characters: String, title
     private inner class Fields(private val rate: Picture, private val dx: Picture, private val tracks: Int) {
         var score = Score(null, null)
         private var startsWithDash = false
+        private var rateText = ""
 
         suspend fun read() = coroutineScope {
-            val rateText = async { text.read(rate) }
             val dxText = async { text.read(dx) }
-            startsWithDash = rateText.await().firstOrNull().let { it == '-' || it == '—' }
-            score = Score(rateOf(rateText.await(), tracks), dxOf(dxText.await()))
+            rateText = text.read(rate)
+            startsWithDash = rateText.firstOrNull().let { it == '-' || it == '—' }
+            score = Score(rateOf(rateText, tracks), dxOf(dxText.await()))
         }
+
+        fun forgivenRate(): Int? = rateOf(rateText, tracks, forgiving = true)
 
         fun rateAgain(): Int? {
             // A dash that is not there comes from the left edge.
             val part = if (startsWithDash) rate.part(50, 0, rate.width, rate.height) else rate.part(8, 5, rate.width - 6, rate.height - 2)
-            return rateOf(text.read(part), tracks)
+            return rateOf(text.read(part), tracks, forgiving = true)
         }
 
         fun dxAgain(): Int? = dxOf(text.read(dx.stretched(gray = false)))
     }
 }
 
-private val Rate = Regex("(0|[1-9][0-9]{0,2})\\.([0-9]{4})%?")
+private val Rate = Regex("(0|[1-9][0-9]{0,2})\\.([0-9]{4})(.*)")
 private val Dx = Regex("0|[1-9][0-9]{0,4}")
 
-/** Exactly four decimals, and at most 101 % for each of the [tracks]. */
-internal fun rateOf(text: String, tracks: Int): Int? {
-    val (whole, decimals) = Rate.matchEntire(text.narrow())?.destructured ?: return null
+/**
+ * Exactly four decimals, and at most 101 % for each of the [tracks]. The large percent sign may look like digits, which is
+ * all right if [forgiving]. Only good for a rate that is made sure of in another way.
+ */
+internal fun rateOf(text: String, tracks: Int, forgiving: Boolean = false): Int? {
+    val (whole, decimals, rest) = Rate.matchEntire(text.narrow())?.destructured ?: return null
+    if (!forgiving && rest != "" && rest != "%") return null
     return (whole + decimals).toInt().takeIf { it <= 1_010_000 * tracks }
 }
 

@@ -23,10 +23,8 @@ import com.kevinxu.rimlight.data.model.ChartType
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.repository.SongLibrary
 import com.kevinxu.rimlight.platform.PhotoProblem
-import com.kevinxu.rimlight.platform.PhotoSource
 import com.kevinxu.rimlight.platform.rememberPhotoSource
 import com.kevinxu.rimlight.platform.toImageBitmap
-import com.kevinxu.rimlight.scan.Picture
 import com.kevinxu.rimlight.scan.ReadPage
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
@@ -86,13 +84,24 @@ private class Draft {
         val total = total ?: return@buildList
         if (total.missing.isNotEmpty()) add("第 ${total.missing.joinToString("、")} 首没有成绩")
         val entries = lines.map { it.toEntry() }
-        fun differs(sum: Int?, read: Int?) = read == null || sum != read
-        if (differs(entries.sumOf { it.rate ?: 0 }, total.rate)) add("达成率加起来和总计不一样" + (total.rate?.let { "，总计读到 ${rateText(it)}" } ?: "，总计没有读出来"))
-        if (differs(entries.sumOf { it.dx ?: 0 }, total.dx)) add("DX 分数加起来和总计不一样" + (total.dx?.let { "，总计读到 $it" } ?: "，总计没有读出来"))
+        val rate = entries.sumOf { it.rate ?: 0 }
+        val dx = entries.sumOf { it.dx ?: 0 }
+        when (total.rate) {
+            rate -> Unit
+            null -> add("总计的达成率没有读出来")
+            else -> add("达成率加起来和总计不一样，总计读到 ${rateText(total.rate)}")
+        }
+        when (total.dx) {
+            dx -> Unit
+            null -> add("总计的 DX 分数没有读出来")
+            else -> add("DX 分数加起来和总计不一样，总计读到 ${total.dx}")
+        }
     }
 }
 
 private class Page(val lines: List<Line>, val total: PageTotal)
+
+private enum class PhotoOrigin { Camera, Album }
 
 /** Only pictures and texts, so this can be done off the main thread. [expected] settles which version of a song it was. */
 private fun ReadPage.toPage(library: SongLibrary, expected: List<Song>): Page {
@@ -117,7 +126,8 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
     val library by graph.songs.library.collectAsStateWithLifecycle()
     var player by rememberSaveable { mutableStateOf(route.player) }
     val draft = remember { Draft() }
-    var isReading by remember { mutableStateOf(false) }
+    // Where the photo came from that is being read right now.
+    var reading by remember { mutableStateOf<PhotoOrigin?>(null) }
     // Complaints about a page that has only just been opened are of no use.
     var isStrict by remember { mutableStateOf(false) }
     var wasInTime by remember { mutableStateOf(false) }
@@ -154,12 +164,12 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
 
     LaunchedEffect(Unit) { if (draft.lines.isEmpty()) draft.reset(expected(contest, player)) }
 
-    fun read(ask: suspend PhotoSource.() -> Picture?) {
-        if (isReading || photos == null) return
+    fun read(origin: PhotoOrigin) {
+        if (reading != null || photos == null) return
         scope.launch {
             try {
-                val photo = photos.ask() ?: return@launch
-                isReading = true
+                val photo = (if (origin == PhotoOrigin.Camera) photos.take() else photos.choose()) ?: return@launch
+                reading = origin
                 val page = graph.scanner.read(photo, songs)
                 if (page == null) {
                     toaster.show("没有找到成绩页，请从「比赛成绩」拍到「总计分数」")
@@ -174,7 +184,7 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
             } catch (_: Exception) {
                 toaster.show("这张照片打不开")
             } finally {
-                isReading = false
+                reading = null
             }
         }
     }
@@ -222,8 +232,8 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
         if (photos != null) {
             item(key = "photo") {
                 Row(Modifier.padding(horizontal = PageMargin).padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (photos.hasCamera) QuietButton("拍成绩页", { read { take() } }, Modifier.weight(1f), busy = isReading)
-                    QuietButton("从相册选", { read { choose() } }, Modifier.weight(1f), busy = isReading && !photos.hasCamera)
+                    if (photos.hasCamera) QuietButton("拍成绩页", { read(PhotoOrigin.Camera) }, Modifier.weight(1f), busy = reading == PhotoOrigin.Camera)
+                    QuietButton("从相册选", { read(PhotoOrigin.Album) }, Modifier.weight(1f), busy = reading == PhotoOrigin.Album)
                 }
                 if (draft.total == null) Note("机台上「比赛成绩」到「总计分数」要拍全。只在手机上识别。", Modifier.padding(top = 10.dp))
             }

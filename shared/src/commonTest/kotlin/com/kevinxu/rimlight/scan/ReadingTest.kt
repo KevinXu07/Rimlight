@@ -19,6 +19,14 @@ class ReadingTest {
     }
 
     @Test
+    fun percentSignMayLookLikeDigits() {
+        assertNull(rateOf("287.36723", 3))
+        assertEquals(2_873_672, rateOf("287.36723", 3, forgiving = true))
+        assertEquals(2_873_672, rateOf("287.3672 23", 3, forgiving = true))
+        listOf("287.367", "387.36723", "28 7.3672%").forEach { assertNull(rateOf(it, 3, forgiving = true), it) }
+    }
+
+    @Test
     fun dxIsNothingButDigits() {
         assertEquals(2868, dxOf(" 2868 "))
         listOf("02868", "28 68", "2868分", "").forEach { assertNull(dxOf(it), it) }

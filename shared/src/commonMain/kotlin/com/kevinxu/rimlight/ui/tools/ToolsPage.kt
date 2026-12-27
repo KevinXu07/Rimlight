@@ -109,7 +109,7 @@ private fun ContestPane(modifier: Modifier) {
     val event = contest?.event
     val bracket = event?.bracket
     val note = when {
-        event == null -> "排名、赛制、拍照录成绩"
+        event == null -> "排名、赛制、拍照录分"
         bracket == null -> "刷分赛进行中"
         bracket.isOver -> "冠军 ${contest?.nameOf(bracket.places.first().second)}"
         else -> "${bracket.matches.count { it.isReady }} 场可以打"
