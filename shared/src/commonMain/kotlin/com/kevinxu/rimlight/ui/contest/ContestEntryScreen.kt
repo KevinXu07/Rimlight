@@ -22,6 +22,7 @@ import com.kevinxu.rimlight.data.contest.Target
 import com.kevinxu.rimlight.data.model.ChartType
 import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.repository.SongLibrary
+import com.kevinxu.rimlight.platform.PhotoProblem
 import com.kevinxu.rimlight.platform.PhotoSource
 import com.kevinxu.rimlight.platform.rememberPhotoSource
 import com.kevinxu.rimlight.platform.toImageBitmap
@@ -168,6 +169,8 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: PhotoProblem) {
+                toaster.show(e.message)
             } catch (_: Exception) {
                 toaster.show("这张照片打不开")
             } finally {
@@ -219,8 +222,8 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
         if (photos != null) {
             item(key = "photo") {
                 Row(Modifier.padding(horizontal = PageMargin).padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuietButton("拍成绩页", { read { take() } }, Modifier.weight(1f), busy = isReading)
-                    QuietButton("从相册选", { read { choose() } }, Modifier.weight(1f))
+                    if (photos.hasCamera) QuietButton("拍成绩页", { read { take() } }, Modifier.weight(1f), busy = isReading)
+                    QuietButton("从相册选", { read { choose() } }, Modifier.weight(1f), busy = isReading && !photos.hasCamera)
                 }
                 if (draft.total == null) Note("机台上「比赛成绩」到「总计分数」要拍全。只在手机上识别。", Modifier.padding(top = 10.dp))
             }

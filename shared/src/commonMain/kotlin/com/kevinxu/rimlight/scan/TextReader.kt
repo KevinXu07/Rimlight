@@ -315,6 +315,11 @@ private class Source(private val data: ByteArray) {
 
 /** Every new layer is a sum of all old ones, place by place. */
 private fun mix(filter: Filter, input: Layers): Layers {
+    systemProduct?.let { multiply ->
+        val sums = multiply(filter.weights, input.values, input.size)
+        for (c in sums.indices) for (i in sums[c].indices) sums[c][i] += filter.bias[c]
+        return Layers(input.height, input.width, sums)
+    }
     val result = Array(filter.outputs) { c -> FloatArray(input.size).also { it.fill(filter.bias[c]) } }
     // Only as much at once as stays in fast memory while all outputs go through it.
     for (from in 0 until input.size step 256) {
@@ -328,6 +333,10 @@ private fun mix(filter: Filter, input: Layers): Layers {
 private fun slide(filter: Filter, input: Layers, kernel: Int, stride: Int, before: Int): Layers {
     val height = (input.height + stride - 1) / stride
     val width = (input.width + stride - 1) / stride
+    // With a layer of its own for each way to move the input, it is only another sum of layers.
+    if (systemProduct != null) return mix(filter, Layers(height, width, Array(input.values.size * kernel * kernel) { n ->
+        input.moved(n / (kernel * kernel), n / kernel % kernel - before, n % kernel - before, height, width, stride)
+    }))
     val result = Array(filter.outputs) { c ->
         val sum = FloatArray(height * width).also { it.fill(filter.bias[c]) }
         var next = c * filter.inputs
@@ -346,6 +355,20 @@ private fun slide(filter: Filter, input: Layers, kernel: Int, stride: Int, befor
         sum
     }
     return Layers(height, width, result)
+}
+
+/** What is [down] and [right] of each place in one layer, or 0 beyond the edges. */
+private fun Layers.moved(layer: Int, down: Int, right: Int, height: Int, width: Int, stride: Int): FloatArray {
+    val result = FloatArray(height * width)
+    for (y in 0 until height) {
+        val row = y * stride + down
+        if (row !in 0 until this.height) continue
+        for (x in 0 until width) {
+            val column = x * stride + right
+            if (column in 0 until this.width) result[y * width + x] = values[layer][row * this.width + column]
+        }
+    }
+    return result
 }
 
 /** Every new layer is a sum of what is around each place in the same old one. Takes every row, or every other one. */
