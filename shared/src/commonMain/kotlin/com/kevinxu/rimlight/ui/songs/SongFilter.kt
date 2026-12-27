@@ -128,7 +128,7 @@ val Chart.constantLabel: String get() = if (isUtage) level else formatDs(ds)
 private class Match(val rank: Int, val by: FoundBy? = null)
 
 /** Ignores case and whitespace; pinyin keyboards insert spaces while composing ("pan do ra"). */
-private fun String.searchKey(): String = filterNot(Char::isWhitespace).lowercase()
+internal fun String.searchKey(): String = filterNot(Char::isWhitespace).lowercase()
 
 private fun Song.match(q: String, shown: Chart, options: SearchOptions): Match? {
     if (q.isEmpty()) return Match(0)

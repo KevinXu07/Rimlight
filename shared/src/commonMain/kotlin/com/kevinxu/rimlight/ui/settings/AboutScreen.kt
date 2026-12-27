@@ -33,6 +33,8 @@ private val Credits = listOf(
     Credit("DXRating", "谱面配置标签", "https://dxrating.net"),
     Credit("Yuri-YuzuChaN/maimaiDX", "乐曲别名", "https://github.com/Yuri-YuzuChaN/maimaiDX"),
     Credit("bakapiano/maimaidx-prober-updater-android", "传分方案", "https://github.com/bakapiano/maimaidx-prober-updater-android"),
+    Credit("Daozhu1007/RhythmAlign", "音画对齐的算法，PolyForm Noncommercial 1.0.0，仅限非商业使用", "https://github.com/Daozhu1007/RhythmAlign"),
+    Credit("PaddlePaddle/PaddleOCR", "识别成绩页曲名的 PP-OCRv6 模型，Apache License 2.0", "https://github.com/PaddlePaddle/PaddleOCR"),
     Credit("compose-miuix-ui/miuix", "界面组件", "https://github.com/compose-miuix-ui/miuix"),
     Credit("EkType/Baloo2", "数字字体，SIL Open Font License 1.1", "https://github.com/EkType/Baloo2"),
 )
@@ -55,7 +57,7 @@ fun AboutScreen() {
             Block {
                 LinkItem("源代码", "KevinXu07/Rimlight", MaimaiApi.PROJECT_URL)
                 LinkItem("反馈问题", null, "${MaimaiApi.PROJECT_URL}/issues")
-                LinkItem("许可", "Apache License 2.0", "${MaimaiApi.PROJECT_URL}/blob/master/LICENSE")
+                LinkItem("许可", "Apache License 2.0，音画对齐部分除外", "${MaimaiApi.PROJECT_URL}/blob/master/LICENSE")
             }
         }
         item(key = "credits") {

@@ -15,7 +15,9 @@ import okio.Path
 import okio.Path.Companion.toPath
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSString
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.precomposedStringWithCompatibilityMapping
 import platform.UIKit.UIApplication
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIWindow
@@ -47,6 +49,9 @@ actual fun ImageRequest.Builder.readable(): ImageRequest.Builder = this
 
 @OptIn(ExperimentalComposeUiApi::class)
 actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry.withPlainText(text)
+
+@Suppress("CAST_NEVER_SUCCEEDS")
+actual fun String.withoutVariants(): String = (this as NSString).precomposedStringWithCompatibilityMapping
 
 @Composable
 actual fun ApplyAppearance(themeMode: ThemeMode) {

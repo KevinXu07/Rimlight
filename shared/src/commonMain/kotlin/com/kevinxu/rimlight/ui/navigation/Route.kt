@@ -30,6 +30,15 @@ sealed interface Route : NavKey {
     @Serializable data class Plate(val set: PlateSet, val goal: Goal) : Route
     @Serializable data class Level(val level: String, val goal: Goal) : Route
     @Serializable data class RandomPick(val from: PickSource? = null) : Route
+    @Serializable data object Align : Route
+    @Serializable data object Contest : Route
+    @Serializable data object ContestPlayers : Route
+    @Serializable data object ContestSetup : Route
+    @Serializable data object ContestPool : Route
+    @Serializable data class ContestMatch(val id: String) : Route
+    @Serializable data class ContestDraw(val match: String, val place: Int) : Route
+    /** Scores for a [match], or for the ordinary [round] or the qualifier if there is none. */
+    @Serializable data class ContestEntry(val round: Int = 1, val match: String? = null, val player: Int? = null) : Route
     @Serializable data object Looks : Route
     @Serializable data object About : Route
 }

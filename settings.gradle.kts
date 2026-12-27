@@ -29,5 +29,6 @@ dependencyResolutionManagement {
     }
 }
 
+include(":align")
 include(":shared")
 include(":androidApp")

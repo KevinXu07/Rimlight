@@ -3,4 +3,8 @@
     <cache-path
         name="shared"
         path="shared/" />
+    <!-- Where the camera puts the photo of a result page. -->
+    <cache-path
+        name="photos"
+        path="photos/" />
 </paths>

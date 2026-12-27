@@ -36,6 +36,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(projects.align)
+
             api(libs.miuix.ui)
             implementation(libs.miuix.icons)
             implementation(libs.miuix.preference)

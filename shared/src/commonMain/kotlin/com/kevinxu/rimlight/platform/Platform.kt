@@ -27,6 +27,9 @@ expect fun ImageRequest.Builder.readable(): ImageRequest.Builder
 /** Wraps plain text for the Compose clipboard. */
 expect fun plainTextClipEntry(text: String): ClipEntry
 
+/** The plainest form of every character: a full-width letter becomes a normal one, a ligature the letters it is made of. */
+expect fun String.withoutVariants(): String
+
 /** Makes system-drawn parts (status bar icons, keyboard) follow the theme chosen in the app. */
 @Composable
 expect fun ApplyAppearance(themeMode: ThemeMode)

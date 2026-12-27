@@ -17,6 +17,8 @@
 - **推分建议**：参考个人在相近拟合定数的成绩，列出最值得打的谱面、目标评级与总分涨幅
 - **弱点分析**：和同一张谱的其他玩家比，看你在各等级、各种配置上的强弱，列出没打出平时水平的谱面
 - **工具**：单曲 Rating 计算、目标 Rating 反推、FiNALE → DX 达成率换算
+- **音画对齐**（Android）：选一段手元视频和同一首歌的干净音频，自动找出音乐在视频里的准确位置，合成一个声音干净的视频存进相册。画面不重新压缩；可以试听、微调 ±500 ms、分别调音量；拿不准时会说明原因，不瞎猜。切到后台也会继续
+- **比赛**：给店内比赛用。选手报名、按轮次的成绩排名；刷分赛，单败、双败、小组循环、瑞士轮，附带季军赛和初级组；曲池、现场抽歌、选手各选一首；判定可以撤销。成绩可以手动填，Android 上也可以拍机台的比赛成绩页，在手机上识别后核对录入
 - **完成度**：每个版本的极 / 将 / 神 / 舞舞和霸者，按游戏的条件从 BASIC 算到 MASTER，打了多少牌子就亮多少；点进一块只看还差哪些谱面，差得最少的在前。也可以按等级看，曲绘上叠加评级、FC / AP 或 FS / FDX
 - **数据**：内置一份曲目数据，离线可用；启动时检查数据更新；谱面统计每 5 天、配置标签每 14 天自动刷新
 
@@ -37,6 +39,7 @@
 
 ```
 shared/       KMP 模块：数据层、业务逻辑与全部界面（commonMain），平台实现（androidMain / iosMain）
+align/        KMP 模块：音画对齐，许可证和其余部分不同
 androidApp/   Android 应用壳
 iosApp/       iOS 应用壳（Xcode 工程）
 ```
@@ -65,8 +68,10 @@ iosApp/       iOS 应用壳（Xcode 工程）
 - [DXRating](https://dxrating.net) —— 谱面配置标签（Data from DXRating）
 - [Yuri-YuzuChaN/maimaiDX](https://github.com/Yuri-YuzuChaN/maimaiDX) —— 别名库
 - [bakapiano](https://github.com/bakapiano/maimaidx-prober-updater-android) —— 传分方案
+- [Daozhu1007/RhythmAlign](https://github.com/Daozhu1007/RhythmAlign) —— 音画对齐的算法
+- [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) —— 识别成绩页曲名的 PP-OCRv6 模型（Apache License 2.0），这里压缩为 8 位权重并裁剪了字表
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) —— UI 组件库
 
 ## 许可证
 
-本项目基于 Apache License 2.0 开源许可证发布。
+本项目基于 Apache License 2.0 开源许可证发布，**`align/` 目录除外**：它改写自 RhythmAlign，沿用 [PolyForm Noncommercial License 1.0.0](align/LICENSE)。因此包含音画对齐的安装包只能用于非商业用途。

@@ -19,6 +19,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
+import java.text.Normalizer
 
 @SuppressLint("StaticFieldLeak")
 object AndroidPlatform {
@@ -47,6 +48,8 @@ actual fun createHttpClient(config: HttpClientConfig<*>.() -> Unit): HttpClient 
 actual fun ImageRequest.Builder.readable(): ImageRequest.Builder = allowHardware(false)
 
 actual fun plainTextClipEntry(text: String): ClipEntry = ClipData.newPlainText("text", text).toClipEntry()
+
+actual fun String.withoutVariants(): String = Normalizer.normalize(this, Normalizer.Form.NFKC)
 
 @Composable
 actual fun ApplyAppearance(themeMode: ThemeMode) {
