@@ -23,6 +23,7 @@ import com.kevinxu.rimlight.ui.components.QuietButton
 import com.kevinxu.rimlight.ui.components.RangePicker
 import com.kevinxu.rimlight.ui.components.Sheet
 import com.kevinxu.rimlight.ui.components.formatDs
+import com.kevinxu.rimlight.ui.components.sheetBottom
 import com.kevinxu.rimlight.ui.theme.Mai
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -39,7 +40,7 @@ fun FilterSheet(
     onDismiss: () -> Unit,
 ) {
     Sheet(show, onDismiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().sheetBottom()) {
             Column(Modifier.weight(1f, fill = false).heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 Label("排序", top = 0.dp)
                 ChoiceFlow {
@@ -102,7 +103,7 @@ fun FilterSheet(
                 }
                 Spacer(Modifier.height(20.dp))
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuietButton("重置", { onChange { SongFilter(lens = it.lens) } }, Modifier.weight(1f))
                 PrimaryButton("完成", onDismiss, Modifier.weight(2f))
             }

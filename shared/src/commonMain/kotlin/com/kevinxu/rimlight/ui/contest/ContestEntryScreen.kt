@@ -218,7 +218,7 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
         dialogs = {
             val line = choosing
             val allowed = expected(contest, null).takeIf { it.isNotEmpty() && (target == Target.Qualifier || match != null && event?.songsOf(match)?.none { song -> song == null } == true) }
-            SongSheet(line != null, null, { choosing = null }, initial = line?.takeIf { it.song == null }?.title.orEmpty(), only = allowed?.let { songs -> { it in songs } }) { song, _ ->
+            SongSheet(line != null, { choosing = null }, initial = line?.takeIf { it.song == null }?.title.orEmpty(), only = allowed?.let { songs -> { it in songs } }) { song, _ ->
                 line?.song = song
                 choosing = null
             }

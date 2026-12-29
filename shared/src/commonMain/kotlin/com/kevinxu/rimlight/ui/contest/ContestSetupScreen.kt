@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
+import com.kevinxu.rimlight.data.contest.Contest
 import com.kevinxu.rimlight.data.contest.DecideBy
 import com.kevinxu.rimlight.data.contest.Designated
 import com.kevinxu.rimlight.data.contest.Format
@@ -72,11 +73,11 @@ fun ContestSetupScreen() {
         "开始比赛",
         maxWidth = FormWidth,
         dialogs = {
-            SongSheet(picking != null, picking, { picking = null }) { song, _ ->
+            SongSheet(picking != null, { picking = null }, picking) { song, _ ->
                 picking?.let { designate(it, song) }
                 picking = null
             }
-            RuleSheet(ruling, format) { kind, rule ->
+            RuleSheet(ruling, format, contest ?: Contest()) { kind, rule ->
                 if (kind == null) ruling = null else format = format.copy(rules = format.rules + (kind to rule))
             }
         },
@@ -131,11 +132,17 @@ fun ContestSetupScreen() {
         }
         part("一场的胜负看") { DecideBy.entries.forEach { one -> Choice(one.label, format.decideBy == one, { format = format.copy(decideBy = one) }) } }
         item(key = "rules") {
-            BlockTitle("每场打什么", top = 24.dp)
+            PartTitle("每场打什么", 24.dp, Modifier.padding(horizontal = PageMargin))
             Block {
                 format.usedKinds.forEach { kind ->
-                    LineItem(kind.label, note = format.rule(kind).label, onClick = { ruling = kind }) { Chevron() }
+                    val rule = format.rule(kind)
+                    // There is still time to add some, but nobody should find out only when they are to be drawn.
+                    val note = contest?.run { listOfNotNull(describe(rule), lackOf(rule)).joinToString("，") }
+                    LineItem(kind.label, note = note, onClick = { ruling = kind }) { Chevron() }
                 }
+            }
+            if (format.usedKinds.any { format.rule(it).source.usesPool }) {
+                Block(Modifier.padding(top = 8.dp)) { contest?.let { PoolItem(it) } }
             }
         }
         item(key = "start") {
@@ -153,13 +160,7 @@ fun ContestSetupScreen() {
 }
 
 private fun LazyListScope.part(title: String, top: Dp = 24.dp, choices: @Composable () -> Unit) = item(key = title) {
-    Text(
-        title,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
-        color = Mai.palette.ink,
-        modifier = Modifier.padding(horizontal = PageMargin).padding(top = top, bottom = 10.dp),
-    )
+    PartTitle(title, top, Modifier.padding(horizontal = PageMargin))
     ChoiceFlow(Modifier.padding(horizontal = PageMargin)) { choices() }
 }
 
@@ -210,14 +211,14 @@ private fun StageItems(format: Format, onChange: (Format) -> Unit) {
 
 /** Songs for the matches of one [kind]. [onChange] with null closes it. */
 @Composable
-private fun RuleSheet(kind: RoundKind?, format: Format, onChange: (RoundKind?, SongRule) -> Unit) {
+private fun RuleSheet(kind: RoundKind?, format: Format, contest: Contest, onChange: (RoundKind?, SongRule) -> Unit) {
     // Stays while the sheet moves out.
     var latest by remember { mutableStateOf(RoundKind.Early) }
     if (kind != null) latest = kind
     val rule = format.rule(latest)
     Sheet(kind != null, { onChange(null, rule) }) {
         val change = { new: SongRule -> onChange(latest, new) }
-        Column(Modifier.fillMaxWidth().padding(bottom = subPageBottom())) {
+        Column(Modifier.fillMaxWidth().sheetBottom()) {
             Text(latest.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("曲数", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink, modifier = Modifier.weight(1f))
@@ -228,11 +229,29 @@ private fun RuleSheet(kind: RoundKind?, format: Format, onChange: (RoundKind?, S
                     { change(rule.copy(count = rule.count + 1)) }.takeIf { rule.count < Format.MOST_SONGS },
                 )
             }
-            Text("等级", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp))
-            ChoiceFlow { Format.Levels.forEach { Choice(it, rule.level == it, { change(rule.copy(level = it)) }) } }
-            Text("选曲", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
-            ChoiceFlow { SongSource.entries.forEach { Choice(it.label, rule.source == it, { change(rule.copy(source = it)) }) } }
+            PartTitle("选曲", top = 14.dp)
+            // Nobody wants just anything from the whole library.
+            val choose = { source: SongSource -> change(rule.copy(source = source, level = if (source == SongSource.Library) rule.level ?: Format().rule(latest).level else rule.level)) }
+            ChoiceFlow { SongSource.entries.forEach { Choice(it.label, rule.source == it, { choose(it) }) } }
             Text(rule.source.note, fontSize = 14.sp, color = Mai.palette.sub, modifier = Modifier.padding(top = 8.dp))
+            val pool = contest.poolOf(rule)
+            if (rule.source.usesPool) {
+                PartTitle("曲池")
+                if (pool == null) Text("还没有，可以在上一页里新建", fontSize = 14.sp, color = Mai.palette.sub)
+                else ChoiceFlow { contest.pools.forEach { Choice(it.name, it.id == pool.id, { change(rule.copy(pool = it.id)) }) } }
+            }
+            PartTitle("等级")
+            ChoiceFlow {
+                if (rule.source != SongSource.Library) Choice("不限", rule.level == null, { change(rule.copy(level = null)) })
+                Format.Levels.forEach { level ->
+                    val count = pool?.songs.orEmpty().count { it.level == level }
+                    Choice(if (count == 0) level else "$level × $count", rule.level == level, { change(rule.copy(level = level)) })
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun PartTitle(text: String, top: Dp = 20.dp, modifier: Modifier = Modifier) =
+    Text(text, modifier.padding(top = top, bottom = 10.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)

@@ -49,14 +49,15 @@ enum class SongSource(val label: String, val note: String) {
     Picks("各选一首", "两位选手先后从曲池里选，超过两首的部分由曲池补抽"),
     Machine("机台随机", "在机台上抽，之后记下来"),
     Host("主办方指定", "由主办方决定"),
+    ;
+
+    val usesPool: Boolean get() = this == Pool || this == Picks
 }
 
-/** [count] songs of a [level] for every match of a kind. */
+/** [count] songs for every match of a kind. Any [level] will do if there is none, and the first pool if no [pool] is named. */
 @Immutable
 @Serializable
-data class SongRule(val level: String, val count: Int, val source: SongSource) {
-    val label: String get() = "$level · $count 首 · ${source.label}"
-}
+data class SongRule(val level: String?, val count: Int, val source: SongSource, val pool: Int? = null)
 
 /** All that is settled before an event starts, and does not change afterwards. */
 @Immutable

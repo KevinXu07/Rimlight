@@ -29,7 +29,7 @@ class ContestStore(private val files: FileStore, scope: CoroutineScope) {
             val saved = files.read(FILE)
             _contest.value = saved?.let { text ->
                 // Whatever is wrong with it, the next change must not be the end of it.
-                runCatching { AppJson.decodeFromString<Contest>(text) }.onFailure { runCatching { files.write(UNREADABLE, text) } }.getOrNull()
+                runCatching { AppJson.decodeFromString<Contest>(text).upgraded() }.onFailure { runCatching { files.write(UNREADABLE, text) } }.getOrNull()
             } ?: Contest()
             isLoaded.complete(Unit)
         }

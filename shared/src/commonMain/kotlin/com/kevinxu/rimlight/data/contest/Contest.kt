@@ -1,6 +1,7 @@
 package com.kevinxu.rimlight.data.contest
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlin.random.Random
@@ -29,6 +30,11 @@ data class SongPick(
 ) {
     fun isSameChart(other: SongPick): Boolean = songId == other.songId && difficulty == other.difficulty
 }
+
+/** Charts the host has chosen, for some part of an event. */
+@Immutable
+@Serializable
+data class SongPool(val id: Int, val name: String, val songs: List<SongPick> = emptyList())
 
 /** One song as played by someone. */
 @Immutable
@@ -111,10 +117,15 @@ data class Contest(
     val players: List<Contestant> = emptyList(),
     /** What was played outside of events, round by round. */
     val played: List<Played> = emptyList(),
-    val pool: List<SongPick> = emptyList(),
+    val pools: List<SongPool> = emptyList(),
     val event: Event? = null,
     private val nextId: Int = 1,
+    /** From when there was only one. */
+    @SerialName("pool") private val onlyPool: List<SongPick> = emptyList(),
 ) {
+    /** The same as it is kept today. */
+    fun upgraded(): Contest = if (onlyPool.isEmpty()) this else copy(onlyPool = emptyList()).withNewPool("", onlyPool)
+
     fun player(id: Int?): Contestant? = players.firstOrNull { it.id == id }
 
     fun nameOf(id: Int?): String = player(id)?.name ?: "未知选手"
@@ -269,9 +280,64 @@ data class Contest(
 
     fun withoutEvent(): Contest = copy(event = null)
 
-    // Matches
+    // Pools
 
-    fun withPool(pool: List<SongPick>): Contest = copy(pool = pool)
+    /** Adds a pool. One without a name gets a number. */
+    fun withNewPool(name: String, songs: List<SongPick> = emptyList()): Contest =
+        copy(pools = pools + SongPool(nextId, freePoolName(name, null), songs), nextId = nextId + 1)
+
+    fun withPoolName(id: Int, name: String): Contest {
+        val clean = freePoolName(name, id)
+        return copy(pools = pools.map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
+    fun withPoolSongs(id: Int, change: (List<SongPick>) -> List<SongPick>): Contest =
+        copy(pools = pools.map { if (it.id == id) it.copy(songs = change(it.songs)) else it })
+
+    /** Whether the event that is on takes songs from this pool. */
+    fun needsPool(id: Int): Boolean =
+        event != null && event.bracket?.isOver != true && event.format.usedKinds.any { poolOf(event.format.rule(it))?.id == id }
+
+    fun withoutPool(id: Int): Contest {
+        if (needsPool(id)) refuse("这场比赛要用这个曲池，不能删掉")
+        return copy(pools = pools.filter { it.id != id })
+    }
+
+    /** What a new pool is called as long as nobody has a better idea. */
+    val nextPoolName: String get() = generateSequence(1) { it + 1 }.map { "曲池 $it" }.first { name -> pools.none { it.name == name } }
+
+    private fun freePoolName(name: String, of: Int?): String {
+        val clean = name.trim().ifEmpty { pools.firstOrNull { it.id == of }?.name ?: nextPoolName }
+        if (pools.any { it.id != of && it.name.equals(clean, ignoreCase = true) }) refuse("已经有一个叫 $clean 的曲池了")
+        return clean
+    }
+
+    /** The pool that songs come from by this [rule], if any. */
+    fun poolOf(rule: SongRule): SongPool? = if (!rule.source.usesPool) null else pools.firstOrNull { it.id == rule.pool } ?: pools.firstOrNull()
+
+    /** What the host has prepared for this [rule]. */
+    fun songsFor(rule: SongRule): List<SongPick> = poolOf(rule)?.songs.orEmpty().filter { rule.level == null || it.level == rule.level }
+
+    /** The [rule] in words. Pools are only told apart if there are several. */
+    fun describe(rule: SongRule): String {
+        val pool = poolOf(rule)?.takeIf { pools.size > 1 }?.let { "「${it.name}」" }.orEmpty()
+        return listOfNotNull(rule.level, "${rule.count} 首", rule.source.label + pool).joinToString(" · ")
+    }
+
+    /** What is missing to play by this [rule], or null if there is enough. */
+    fun lackOf(rule: SongRule): String? {
+        if (!rule.source.usesPool) return null
+        val there = songsFor(rule).distinctBy { it.songId }.size
+        val pool = if (pools.size > 1) "「${poolOf(rule)?.name}」" else "曲池"
+        return when {
+            there >= rule.count -> null
+            there > 0 -> "${pool}里只有 $there 首"
+            rule.level != null -> "${pool}里还没有 ${rule.level}"
+            else -> "${pool}还是空的"
+        }
+    }
+
+    // Matches
 
     /** Settles, or opens again, the song at the place [index]. */
     fun withSong(match: Match, index: Int, song: SongPick?): Contest = onReady(match) { event ->

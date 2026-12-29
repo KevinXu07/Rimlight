@@ -47,7 +47,7 @@ fun ContestMatchScreen(id: String) {
     var choosing by remember { mutableStateOf<Int?>(null) }
     var isDeciding by remember { mutableStateOf(false) }
     var isUndoing by remember { mutableStateOf(false) }
-    val inPool = remember(contest.pool, rule) { contest.pool.filter { it.level == rule.level } }
+    val inPool = remember(contest.pools, rule) { contest.songsFor(rule) }
 
     /** Whose turn it is to choose the song at [index]. */
     fun chooser(index: Int): Int? = if (rule.source != SongSource.Picks) null else listOf(a, b).getOrNull(index)
@@ -64,14 +64,7 @@ fun ContestMatchScreen(id: String) {
             val index = choosing
             val picker = index?.let(::chooser)
             // The two only choose from what the host has prepared, unless that is nothing.
-            val fromPool = rule.source == SongSource.Picks && inPool.isNotEmpty()
-            SongSheet(
-                index != null,
-                rule.level,
-                { choosing = null },
-                only = if (fromPool) { song -> inPool.any { it.songId == song.id } } else null,
-                onlyChart = if (fromPool) { song, chart -> inPool.any { it.songId == song.id && it.difficulty == chart.index } } else null,
-            ) { song, chart ->
+            SongSheet(index != null, { choosing = null }, rule.level, isChart = true, from = inPool.takeIf { rule.source == SongSource.Picks && it.isNotEmpty() }) { song, chart ->
                 choosing = null
                 if (index != null && chart != null) editor.change { withSong(match, index, song.pick(chart, picker)) }
             }
@@ -86,7 +79,7 @@ fun ContestMatchScreen(id: String) {
     ) {
         item(key = "sides") { Sides(contest, match) }
         item(key = "songs") {
-            BlockTitle("曲目 · ${rule.label}", top = 24.dp)
+            BlockTitle("曲目 · ${contest.describe(rule)}", top = 24.dp)
             Block {
                 Column(Modifier.padding(vertical = 6.dp)) {
                     songs.forEachIndexed { index, song ->
@@ -202,7 +195,7 @@ private fun DecideSheet(contest: Contest, match: Match, show: Boolean, onDismiss
     }
 
     Sheet(show, onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = subPageBottom())) {
+        Column(Modifier.fillMaxWidth().sheetBottom()) {
             Text("谁赢了", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (player in listOf(a, b)) WinnerTile(contest.nameOf(player), winner == player, Modifier.weight(1f)) { winner = player }

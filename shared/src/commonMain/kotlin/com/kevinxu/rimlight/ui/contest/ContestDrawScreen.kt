@@ -17,10 +17,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.contest.SongSource
+import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.model.SongHit
 import com.kevinxu.rimlight.data.model.pick
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
+import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.theme.Mai
 import com.kevinxu.rimlight.ui.tools.Covers
 import com.kevinxu.rimlight.ui.tools.DECK
@@ -46,10 +48,15 @@ fun ContestDrawScreen(id: String, place: Int) {
     val pool = remember(state, library, rule) {
         if (match == null || rule == null) return@remember emptyList()
         val here = event.songsOf(match).filterIndexed { i, _ -> i != place }.filterNotNull()
-        val all = library?.songs.orEmpty().flatMap { song -> song.chartsAt(rule.level).map { SongHit(song, it) } }
-        val allowed = if (rule.source == SongSource.Library) all else {
-            all.filter { hit -> state?.pool.orEmpty().any { it.songId == hit.song.id && it.difficulty == hit.chart.index } }
-        }.filterNot { hit -> here.any { it.songId == hit.song.id } }
+        val all = if (rule.source == SongSource.Library) {
+            library?.songs.orEmpty().flatMap { song -> song.chartsAt(rule.level).map { SongHit(song, it) } }
+        } else {
+            state?.songsFor(rule).orEmpty().mapNotNull { pick ->
+                val song = library?.byId?.get(pick.songId)
+                song?.charts?.firstOrNull { it.index == pick.difficulty }?.let { SongHit(song, it) }
+            }
+        }
+        val allowed = all.filterNot { hit -> here.any { it.songId == hit.song.id } }
         // Something new, as long as there is something new.
         val before = event.songs.filterKeys { it != id }.values.flatten().filterNotNull().map { it.songId }.toSet()
         allowed.filterNot { it.song.id in before }.ifEmpty { allowed }
@@ -60,33 +67,44 @@ fun ContestDrawScreen(id: String, place: Int) {
     var loaded by remember { mutableStateOf<Int?>(null) }
     val reel = remember { Reel() }
 
+    // Nothing may roll by that cannot come from this pool.
+    suspend fun deck(): List<Song> {
+        val songs = library ?: return emptyList()
+        val others = if (rule == null || rule.source == SongSource.Library) songs.songs else state?.songsFor(rule).orEmpty().mapNotNull { songs.byId[it.songId] }
+        return coversAtHand(context, preferred = pool.map { it.song }, others, DECK)
+    }
+
     fun draw() {
         if (reel.rolling) return
         val hit = pool.pick(drawn) ?: return
         drawn = drawn + hit.song.id
         latest = hit
         reel.rolling = true
-        scope.launch { reel.roll(coversAtHand(context, pool.map { it.song }, library?.songs.orEmpty(), DECK), hit.song) { loaded == hit.song.id } }
+        scope.launch { reel.roll(deck(), hit.song) { loaded == hit.song.id } }
     }
 
-    LaunchedEffect(library != null) {
-        val songs = library?.songs ?: return@LaunchedEffect
-        if (pool.isEmpty()) return@LaunchedEffect
-        reel.fill(coversAtHand(context, pool.map { it.song }, songs, DECK), null)
+    // The host may have to put something into the pool first. That goes on in front of this page, and has to be over.
+    val isWatched = navigator.isInFront(Route.ContestDraw(id, place))
+    LaunchedEffect(pool.isEmpty(), isWatched) {
+        if (pool.isEmpty() || !isWatched || latest != null) return@LaunchedEffect
+        reel.fill(deck(), null)
         // Once the page has slid in.
         delay(420)
-        if (latest == null) draw()
+        draw()
     }
 
     val height = LocalWindowInfo.current.containerDpSize.height
     val isSideways = height < 480.dp
-    SubPageFrame("第 ${place + 1} 首 · ${rule?.level.orEmpty()}") {
+    SubPageFrame(listOfNotNull("第 ${place + 1} 首", rule?.level).joinToString(" · ")) {
         if (match == null || !match.isReady) return@SubPageFrame EmptyNote("这场对局已经不在了")
         if (pool.isEmpty()) {
-            return@SubPageFrame EmptyNote(
-                if (rule?.source == SongSource.Library) "曲库里没有 ${rule.level}" else "曲池里没有可抽的 ${rule?.level}",
-                message = if (rule?.source == SongSource.Library) null else "先在曲池里加几首这个等级的歌。比赛开始后也可以加。",
-            )
+            if (rule == null || rule.source == SongSource.Library) return@SubPageFrame EmptyNote("曲库里没有 ${rule?.level.orEmpty()}")
+            val from = state?.poolOf(rule) ?: return@SubPageFrame EmptyNote("还没有曲池", message = "先建一个，加几首歌，再回来抽。") {
+                PrimaryButton("去建曲池", { navigator.push(Route.ContestPools) }, Modifier.width(140.dp))
+            }
+            return@SubPageFrame EmptyNote("「${from.name}」里没有可抽的${rule.level?.let { " $it" } ?: "歌"}", message = "先加几首，再回来抽。") {
+                PrimaryButton("打开曲池", { navigator.push(Route.ContestPool(from.id, rule.level)) }, Modifier.width(140.dp))
+            }
         }
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
             val size = if (isSideways) (height - 250.dp).coerceIn(96.dp, 260.dp) else (height * 0.3f).coerceIn(160.dp, 320.dp)

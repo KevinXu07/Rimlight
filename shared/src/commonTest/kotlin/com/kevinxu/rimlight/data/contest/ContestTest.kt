@@ -126,6 +126,59 @@ class ContestTest {
         assertFailsWith<Refusal> { over.withResult(prepared.match("W2-1"), 4, 2, 1) }
     }
 
+    private fun song(id: Int, level: String) = SongPick(id, "Song $id", true, 3, level, level.removeSuffix("+").toDouble())
+
+    @Test
+    fun everyPartOfAnEventHasItsPool() {
+        val two = contest.withNewPool("海选", listOf(song(1, "13"), song(2, "13"), song(3, "14"))).withNewPool(" 决赛 ")
+        val (first, last) = two.pools
+        assertEquals("决赛", last.name)
+        assertFailsWith<Refusal> { two.withNewPool("海选") }
+        assertFailsWith<Refusal> { two.withPoolName(last.id, "海选") }
+        assertEquals(two, two.withPoolName(last.id, "决赛"))
+
+        val any = SongRule(null, 3, SongSource.Pool, first.id)
+        assertEquals(listOf(1, 2, 3), two.songsFor(any).map { it.songId })
+        assertEquals(listOf(1, 2), two.songsFor(any.copy(level = "13")).map { it.songId })
+        assertEquals("3 首 · 曲池随机「海选」", two.describe(any))
+        assertNull(two.lackOf(any))
+        assertEquals("「海选」里只有 1 首", two.lackOf(any.copy(level = "14")))
+        assertEquals("「决赛」里还没有 14", two.lackOf(SongRule("14", 1, SongSource.Picks, last.id)))
+        assertEquals("「决赛」还是空的", two.lackOf(any.copy(pool = last.id)))
+        assertNull(two.lackOf(SongRule("14", 1, SongSource.Library)))
+        // Without a name for the pool it is the first one, and so it is if the one named has gone.
+        assertEquals(first, two.poolOf(any.copy(pool = null)))
+        assertEquals(first, two.withoutPool(last.id).poolOf(any.copy(pool = last.id)))
+
+        val filled = two.withPoolSongs(last.id) { it + song(4, "14+") }
+        assertEquals(listOf(3, 1), filled.pools.map { it.songs.size })
+    }
+
+    @Test
+    fun poolsInUseStay() {
+        val pools = contest.withNewPool("").withNewPool("")
+        assertEquals(listOf("曲池 1", "曲池 2"), pools.pools.map { it.name })
+        val (used, other) = pools.pools
+        val running = pools.withEvent(Format(seeding = Seeding.Entry, mainSize = 4, thirdPlace = false, rules = mapOf(RoundKind.Final to SongRule("13", 1, SongSource.Pool, used.id))))
+        assertFailsWith<Refusal> { running.withoutPool(used.id) }
+        assertEquals(listOf(used), running.withoutPool(other.id).pools)
+        assertEquals("曲池 1", pools.withoutPool(used.id).nextPoolName)
+    }
+
+    @Test
+    fun thereUsedToBeOnePool() {
+        val old = """{"players":[{"id":1,"name":"甲"}],"pool":[{"songId":7,"title":"Seven","isDx":true,"difficulty":3,"level":"13","ds":13.2}],
+            "event":{"format":{"rules":{"Early":{"level":"13","count":2,"source":"Pool"}}},"seeds":[]},"nextId":5}"""
+        val contest = AppJson.decodeFromString<Contest>(old).upgraded()
+        val pool = contest.pools.single()
+        assertEquals("曲池 1", pool.name)
+        assertEquals(5, pool.id)
+        assertEquals(listOf(7), contest.songsFor(contest.event!!.format.rule(RoundKind.Early)).map { it.songId })
+        assertEquals(contest, contest.upgraded())
+        assertEquals(contest, AppJson.decodeFromString<Contest>(AppJson.encodeToString(contest)).upgraded())
+        assertEquals(6, contest.withPlayer("乙", "").players.last().id)
+    }
+
     @Test
     fun drawingLotsIsFairAndStays() {
         val drawn = contest.withEvent(Format(seeding = Seeding.Random, mainSize = 0), Random(3))

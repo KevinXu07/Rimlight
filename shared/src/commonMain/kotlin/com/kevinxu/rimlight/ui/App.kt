@@ -55,6 +55,7 @@ import com.kevinxu.rimlight.ui.contest.ContestEntryScreen
 import com.kevinxu.rimlight.ui.contest.ContestMatchScreen
 import com.kevinxu.rimlight.ui.contest.ContestPlayersScreen
 import com.kevinxu.rimlight.ui.contest.ContestPoolScreen
+import com.kevinxu.rimlight.ui.contest.ContestPoolsScreen
 import com.kevinxu.rimlight.ui.contest.ContestScreen
 import com.kevinxu.rimlight.ui.contest.ContestSetupScreen
 import com.kevinxu.rimlight.ui.components.Toaster
@@ -174,7 +175,8 @@ private fun AppNavHost() {
             entry<Route.Contest>(swipeDismiss = swipeBack) { ContestScreen() }
             entry<Route.ContestPlayers>(swipeDismiss = swipeBack) { ContestPlayersScreen() }
             entry<Route.ContestSetup>(swipeDismiss = swipeBack) { ContestSetupScreen() }
-            entry<Route.ContestPool>(swipeDismiss = swipeBack) { ContestPoolScreen() }
+            entry<Route.ContestPools>(swipeDismiss = swipeBack) { ContestPoolsScreen() }
+            entry<Route.ContestPool>(swipeDismiss = swipeBack) { ContestPoolScreen(it.id, it.level) }
             entry<Route.ContestMatch>(swipeDismiss = swipeBack) { ContestMatchScreen(it.id) }
             entry<Route.ContestDraw>(swipeDismiss = swipeBack) { ContestDrawScreen(it.match, it.place) }
             entry<Route.ContestEntry>(swipeDismiss = swipeBack) { ContestEntryScreen(it) }

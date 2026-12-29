@@ -88,8 +88,9 @@ internal fun Song.pick(chart: Chart, by: Int? = null) = SongPick(id, shownTitle,
 /** One song has a title of nothing but a space. */
 internal val Song.shownTitle: String get() = title.ifBlank { aliases.firstOrNull().orEmpty().ifBlank { "（无题）" } }
 
-/** Charts that a match can be about. */
-internal fun Song.chartsAt(level: String): List<Chart> = if (isUtage) emptyList() else charts.filter { it.level == level && it.difficulty >= Difficulty.EXPERT }
+/** Charts that a match can be about, of one [level] or of any. */
+internal fun Song.chartsAt(level: String?): List<Chart> =
+    if (isUtage) emptyList() else charts.filter { (level == null || it.level == level) && it.difficulty >= Difficulty.EXPERT }
 
 /** The jacket of a song that might no longer be in the library. */
 @Composable
@@ -183,22 +184,28 @@ internal fun Note(text: String, modifier: Modifier = Modifier, color: Color = Ma
     Text(text, fontSize = 14.sp, lineHeight = 21.sp, color = color, modifier = modifier.padding(horizontal = PageMargin))
 }
 
-/** Finds a song, or one of its charts if a [level] is asked for. [only] leaves out all others. */
+/**
+ * Finds a song, or one of its charts if [isChart], which are those of a [level] or, if there is something to choose [from],
+ * exactly these. [only] leaves out all other songs.
+ */
 @Composable
 internal fun SongSheet(
     show: Boolean,
-    level: String?,
     onDismiss: () -> Unit,
+    level: String? = null,
+    isChart: Boolean = level != null,
+    from: List<SongPick>? = null,
     /** What to look for at first. */
     initial: String = "",
     only: ((Song) -> Boolean)? = null,
-    onlyChart: ((Song, Chart) -> Boolean)? = null,
     onPick: (Song, Chart?) -> Unit,
 ) = Sheet(show, onDismiss) {
     val library by LocalAppGraph.current.songs.library.collectAsStateWithLifecycle()
     var query by remember(show) { mutableStateOf(initial) }
-    val found = remember(library, query, level, only) {
+    val found = remember(library, query, level, isChart, from, only) {
         val key = query.searchKey()
+        val places = from?.groupBy({ it.songId }, { it.difficulty })
+        fun charts(song: Song) = if (places == null) song.chartsAt(level) else song.charts.filter { it.index in places[song.id].orEmpty() }
         library?.songs.orEmpty().asSequence()
             .filter { !it.isUtage && (only == null || only(it)) }
             .mapNotNull { song ->
@@ -212,7 +219,7 @@ internal fun SongSheet(
                 }
                 song to rank
             }
-            .flatMap { (song, rank) -> if (level == null) sequenceOf(Triple(song, null, rank)) else song.chartsAt(level).asSequence().filter { onlyChart == null || onlyChart(song, it) }.map { Triple(song, it, rank) } }
+            .flatMap { (song, rank) -> if (!isChart) sequenceOf(Triple(song, null, rank)) else charts(song).asSequence().map { Triple(song, it, rank) } }
             .sortedBy { it.third }
             .take(60).toList()
     }

@@ -34,7 +34,8 @@ sealed interface Route : NavKey {
     @Serializable data object Contest : Route
     @Serializable data object ContestPlayers : Route
     @Serializable data object ContestSetup : Route
-    @Serializable data object ContestPool : Route
+    @Serializable data object ContestPools : Route
+    @Serializable data class ContestPool(val id: Int, val level: String? = null) : Route
     @Serializable data class ContestMatch(val id: String) : Route
     @Serializable data class ContestDraw(val match: String, val place: Int) : Route
     /** Scores for a [match], or for the ordinary [round] or the qualifier if there is none. */
@@ -52,6 +53,9 @@ class Navigator(private val backStack: NavBackStack) {
     fun pop() {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
+
+    /** False also for a page that is still there behind others. */
+    fun isInFront(route: Route): Boolean = backStack.lastOrNull() == route
 
     fun replaceTop(route: Route) {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)

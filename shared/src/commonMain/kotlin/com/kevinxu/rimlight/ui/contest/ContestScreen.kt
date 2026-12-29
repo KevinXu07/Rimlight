@@ -78,12 +78,8 @@ private fun LazyListScope.between(contest: Contest, round: Int, onRound: (Int) -
     item(key = "begin") {
         val navigator = LocalNavigator.current
         Block(Modifier.padding(top = 12.dp)) {
-            LineItem("选手", note = if (contest.players.isEmpty()) "先把参加的人加进来" else null, onClick = { navigator.push(Route.ContestPlayers) }) {
-                Counted(contest.players.size)
-            }
-            LineItem("曲池", note = if (contest.pool.isEmpty()) "正赛从里面抽歌或选歌，可以不用" else null, onClick = { navigator.push(Route.ContestPool) }) {
-                Counted(contest.pool.size)
-            }
+            PlayersItem(contest)
+            PoolItem(contest)
             LineItem("开始一场比赛", note = "刷分赛、淘汰赛、小组赛、瑞士轮", onClick = { navigator.push(Route.ContestSetup) }) { Chevron() }
         }
     }
@@ -102,6 +98,27 @@ private fun LazyListScope.between(contest: Contest, round: Int, onRound: (Int) -
     val ranking = contest.ranking(round)
     if (ranking.isEmpty()) item(key = "none") { Note("这一轮还没有成绩。拍下机台的比赛成绩页，或者手动填写。", Modifier.padding(top = 16.dp)) }
     ranking(contest, ranking, onShow)
+}
+
+@Composable
+private fun PlayersItem(contest: Contest) {
+    val navigator = LocalNavigator.current
+    LineItem("选手", note = if (contest.players.isEmpty()) "先把参加的人加进来" else null, onClick = { navigator.push(Route.ContestPlayers) }) {
+        Counted(contest.players.size)
+    }
+}
+
+/** Leads to the pools. Says what is in them, unless something is [missing]. */
+@Composable
+internal fun PoolItem(contest: Contest, missing: String? = null) {
+    val navigator = LocalNavigator.current
+    val pools = contest.pools
+    val there = when (pools.size) {
+        0 -> "正赛从里面抽歌或选歌，可以不用"
+        1 -> "${pools.single().songs.size} 首"
+        else -> pools.joinToString("　") { "${it.name} × ${it.songs.size}" }
+    }
+    LineItem("曲池", note = missing ?: there, onClick = { navigator.push(Route.ContestPools) }) { Chevron() }
 }
 
 @Composable
@@ -154,6 +171,13 @@ private fun LazyListScope.qualifier(contest: Contest, event: Event, onShow: (Pos
             }
         }
     }
+    // It takes days, so there will be more of both.
+    item(key = "more") {
+        Block(Modifier.padding(top = 20.dp)) {
+            PlayersItem(contest)
+            PoolItem(contest)
+        }
+    }
     item(key = "ranking") { SectionTitle("刷分赛排名", trailing = "${ranking.count { it.isComplete }}/${contest.players.size}") }
     ranking(contest, ranking, onShow, cut = event.format.mainSize, songs = event.designated.size)
 }
@@ -188,7 +212,7 @@ private fun PlayedSheet(contest: Contest?, shown: Position?, onDismiss: () -> Un
     val isCredit = contest?.event?.format?.qualifyBy == QualifyBy.BestCredit
     Sheet(shown != null, onDismiss) {
         val position = latest ?: return@Sheet
-        Column(Modifier.fillMaxWidth().padding(bottom = subPageBottom())) {
+        Column(Modifier.fillMaxWidth().sheetBottom()) {
             Text(contest?.nameOf(position.player).orEmpty(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)
             Row(Modifier.padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Rate(position.rate, 15.sp, color = Mai.palette.sub)
@@ -231,6 +255,10 @@ private fun LazyListScope.mainStage(contest: Contest, event: Event, bracket: Bra
         if (matches.isEmpty()) return@forEach
         item(key = "section $section") { SectionTitle(section.label) }
         items(matches.sortedByDescending { it.round }, key = { "match ${it.id}" }) { MatchBlock(contest, it) }
+    }
+    if (!bracket.isOver && event.format.usedKinds.any { event.format.rule(it).source.usesPool }) {
+        val missing = event.format.usedKinds.firstNotNullOfOrNull { kind -> contest.lackOf(event.format.rule(kind))?.let { "${kind.label}：$it" } }
+        item(key = "pool") { Block(Modifier.padding(top = 20.dp)) { PoolItem(contest, missing) } }
     }
     item(key = "format") { Note(event.format.summary, Modifier.padding(top = 28.dp)) }
 }
