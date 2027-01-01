@@ -226,18 +226,18 @@ private fun Modifier.tab(isSelected: Boolean, onSelect: () -> Unit) = this
     }
     .focusable()
 
-/** Icon that is an outline at [fill] 0 and solid at 1, on a 24-unit grid. */
 @Composable
 private fun TabIcon(tab: Tab, fill: Float, color: Color) {
-    Canvas(Modifier.size(24.dp)) {
-        scale(size.width / 24f, pivot = Offset.Zero) {
-            when (tab) {
-                Tab.Home -> house(fill, color)
-                Tab.Songs -> disc(fill, color)
-                Tab.Tools -> tiles(fill, color)
-                Tab.Settings -> sliders(fill, color)
-            }
-        }
+    Canvas(Modifier.size(24.dp)) { tabIcon(tab, fill, color) }
+}
+
+/** Icon that is an outline at [fill] 0 and solid at 1, on a grid of 24 units across all there is to draw on. */
+internal fun DrawScope.tabIcon(tab: Tab, fill: Float, color: Color) = scale(size.width / 24f, pivot = Offset.Zero) {
+    when (tab) {
+        Tab.Home -> house(fill, color)
+        Tab.Songs -> disc(fill, color)
+        Tab.Tools -> tiles(fill, color)
+        Tab.Settings -> sliders(fill, color)
     }
 }
 

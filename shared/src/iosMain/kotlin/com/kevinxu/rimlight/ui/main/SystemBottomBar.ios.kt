@@ -6,20 +6,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import com.kevinxu.rimlight.ui.theme.Mai
+import kotlin.math.roundToInt
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGRectZero
+import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.UIKit.UIColor
 import platform.UIKit.UIDevice
 import platform.UIKit.UIImage
+import platform.UIKit.UIImageRenderingMode
+import platform.UIKit.UIScreen
 import platform.UIKit.UITabBar
 import platform.UIKit.UITabBarDelegateProtocol
 import platform.UIKit.UITabBarItem
@@ -41,7 +58,11 @@ internal actual fun SystemTabBar(selected: Tab, onSelect: (Tab) -> Unit, modifie
     UIKitView(
         factory = {
             val bar = UITabBar()
-            bar.setItems(Tab.entries.map { UITabBarItem(it.title, UIImage.systemImageNamed(it.symbol), it.ordinal.toLong()) })
+            bar.setItems(
+                Tab.entries.map {
+                    UITabBarItem(it.title, it.image(isSolid = false), it.image(isSolid = true)).apply { tag = it.ordinal.toLong() }
+                },
+            )
             bar.setDelegate(delegate)
             TabBarHolder(bar)
         },
@@ -90,13 +111,22 @@ private class TabBarDelegate(private val onSelect: (Tab) -> Unit) : NSObject(), 
     override fun tabBar(tabBar: UITabBar, didSelectItem: UITabBarItem) = onSelect(Tab.entries[didSelectItem.tag.toInt()])
 }
 
-private val Tab.symbol: String
-    get() = when (this) {
-        Tab.Home -> "house.fill"
-        Tab.Songs -> "opticaldisc.fill"
-        Tab.Tools -> "square.grid.2x2.fill"
-        Tab.Settings -> "slider.horizontal.3"
+/** The icon the other bar has as well, solid or as an outline. The system only takes its shape and colors it itself. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun Tab.image(isSolid: Boolean): UIImage? {
+    val scale = UIScreen.mainScreen.scale
+    val side = (ICON_SIZE * scale).roundToInt()
+    val drawn = ImageBitmap(side, side)
+    CanvasDrawScope().draw(Density(scale.toFloat()), LayoutDirection.Ltr, Canvas(drawn), Size(side.toFloat(), side.toFloat())) {
+        tabIcon(this@image, if (isSolid) 1f else 0f, Color.Black)
     }
+    val png = Image.makeFromBitmap(drawn.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes ?: return null
+    val data = png.usePinned { NSData.create(bytes = it.addressOf(0), length = png.size.toULong()) }
+    return UIImage.imageWithData(data, scale)?.imageWithRenderingMode(UIImageRenderingMode.UIImageRenderingModeAlwaysTemplate)
+}
+
+/** In points. */
+private const val ICON_SIZE = 26
 
 private fun Color.toUIColor() =
     UIColor(red = red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())
