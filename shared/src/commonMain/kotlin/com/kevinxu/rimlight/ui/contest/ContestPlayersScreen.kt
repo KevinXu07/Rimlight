@@ -1,7 +1,6 @@
 package com.kevinxu.rimlight.ui.contest
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
@@ -49,11 +48,17 @@ fun ContestPlayersScreen() {
         }
         if (players.isNotEmpty()) item(key = "title") { SectionTitle("已报名", trailing = "${players.size}") }
         else if (contest != null) item(key = "none") { Note("编号可以不填。报名的先后就是不抽签时的种子顺序。", Modifier.padding(top = 16.dp)) }
-        items(players, key = { it.id }) { player ->
-            LineItem(player.name, note = player.number?.let { "编号 $it" }) {
-                RemoveButton("移除 ${player.name}") {
-                    // Without any scores nothing is lost that could not be typed again.
-                    if (contest?.played.orEmpty().any { it.player == player.id }) leaving = player else editor.change { withoutPlayer(player.id) }
+        if (players.isNotEmpty()) item(key = "players") {
+            Block {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    players.forEach { player ->
+                        LineItem(player.name, note = player.number?.let { "编号 $it" }) {
+                            RemoveButton("移除 ${player.name}", Modifier.offset(x = 11.dp)) {
+                                // Without any scores nothing is lost that could not be typed again.
+                                if (contest?.played.orEmpty().any { it.player == player.id }) leaving = player else editor.change { withoutPlayer(player.id) }
+                            }
+                        }
+                    }
                 }
             }
         }

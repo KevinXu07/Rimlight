@@ -97,12 +97,14 @@ fun ContestSetupScreen() {
             }
             item(key = "designated") {
                 val open = format.qualifierLevels.filter { level -> designated.none { it.level == level } }
-                Column(Modifier.padding(top = 8.dp)) {
-                    format.qualifierLevels.forEach { level ->
-                        val song = designated.firstOrNull { it.level == level }
-                        SongLine(song?.songId, song?.title ?: "选择指定曲", { picking = level }) {
-                            Num(level, 14.sp)
-                            if (song != null) TypeMark(if (song.isDx) ChartType.DX else ChartType.SD)
+                if (format.qualifierLevels.isNotEmpty()) Block(Modifier.padding(top = PaneGap)) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        format.qualifierLevels.forEach { level ->
+                            val song = designated.firstOrNull { it.level == level }
+                            SongLine(song?.songId, song?.title ?: "选择指定曲", { picking = level }, margin = 18.dp) {
+                                Num(level, 14.sp)
+                                if (song != null) TypeMark(if (song.isDx) ChartType.DX else ChartType.SD)
+                            }
                         }
                     }
                 }
@@ -114,7 +116,7 @@ fun ContestSetupScreen() {
                                     .randomOrNull()?.let { designate(level, it) }
                             }
                         },
-                        Modifier.padding(horizontal = PageMargin).padding(top = 6.dp),
+                        Modifier.padding(horizontal = PageMargin).padding(top = PaneGap),
                     ) { Text("其余的随机抽", fontSize = 14.sp, color = Mai.palette.ink) }
                 }
             }
@@ -128,7 +130,7 @@ fun ContestSetupScreen() {
         }
         part("赛制") { Stage.entries.forEach { one -> Choice(one.label, format.stage == one, { format = format.copy(stage = one) }) } }
         item(key = "stage") {
-            Block(Modifier.padding(top = 12.dp)) { StageItems(format) { format = it } }
+            Block(Modifier.padding(top = PaneGap)) { StageItems(format) { format = it } }
         }
         part("一场的胜负看") { DecideBy.entries.forEach { one -> Choice(one.label, format.decideBy == one, { format = format.copy(decideBy = one) }) } }
         item(key = "rules") {
@@ -142,7 +144,7 @@ fun ContestSetupScreen() {
                 }
             }
             if (format.usedKinds.any { format.rule(it).source.usesPool }) {
-                Block(Modifier.padding(top = 8.dp)) { contest?.let { PoolItem(it) } }
+                Block(Modifier.padding(top = PaneGap)) { contest?.let { PoolItem(it) } }
             }
         }
         item(key = "start") {

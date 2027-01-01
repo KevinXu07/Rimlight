@@ -10,7 +10,14 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** A file someone has chosen, the way they know it. */
 @Immutable
-data class ChosenFile(val name: String?, val details: String?, val picture: ImageBitmap?, val durationMs: Long)
+data class ChosenFile(
+    val name: String?,
+    val details: String?,
+    val picture: ImageBitmap?,
+    val durationMs: Long,
+    /** See [com.kevinxu.rimlight.align.loudness]. Empty until it has been listened to. */
+    val loudness: List<Float> = emptyList(),
+)
 
 /** What is being done. Without a [progress] nobody can say how long it takes. */
 @Immutable

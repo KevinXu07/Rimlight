@@ -52,13 +52,14 @@ import top.yukonga.miuix.kmp.basic.Text
 @Composable
 internal fun Plates(set: PlateSet, counted: List<ProgressEntry>, onOpen: (Goal) -> Unit) {
     val goals = remember(set, counted) { set.goals.map { goal -> goal to counted.count { goal.isMetBy(it.record) } } }
-    Column(Modifier.padding(top = 14.dp)) {
+    Block(Modifier.padding(top = 14.dp)) {
+        Spacer(Modifier.height(8.dp))
         goals.chunked(if (isWide()) 2 else 1).forEach { row ->
-            Row(if (isWide()) Modifier.padding(horizontal = PageMargin / 2) else Modifier) {
+            Row(if (isWide()) Modifier.padding(horizontal = PaneMargin / 2) else Modifier) {
                 row.forEach { (goal, count) ->
                     Column(
                         Modifier.weight(1f).clickable(role = Role.Button) { onOpen(goal) }
-                            .padding(horizontal = if (isWide()) PageMargin / 2 else PageMargin, vertical = 8.dp),
+                            .padding(horizontal = if (isWide()) PaneMargin / 2 else PaneMargin, vertical = 8.dp),
                     ) {
                         Row(Modifier.padding(bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -74,6 +75,7 @@ internal fun Plates(set: PlateSet, counted: List<ProgressEntry>, onOpen: (Goal) 
                 if (isWide() && row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -85,7 +87,7 @@ private val Gray = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation
 @Composable
 private fun PlateBar(picture: Int?, count: Int, total: Int, modifier: Modifier = Modifier) {
     val fraction = if (total == 0) 0f else count / total.toFloat()
-    if (picture == null) return Gauge(fraction, Mai.palette.ink, modifier)
+    if (picture == null) return Ruler(fraction, lightColor(), modifier)
     val lit by grownTo(fraction, 900)
     Box(modifier.fillMaxWidth().aspectRatio(PLATE_RATIO).clip(RoundedCornerShape(8.dp)).background(Mai.palette.fill)) {
         val image = remember(picture) { Res.getUri("files/plates/$picture.webp") }
@@ -133,7 +135,7 @@ fun PlateScreen(set: PlateSet, goal: Goal) {
         left = left[difficulty].orEmpty(),
         plates = {
             set.pictures(goal).ifEmpty { listOf(null) }.forEach { picture ->
-                PlateBar(picture, counted.size - total, counted.size, Modifier.padding(bottom = PlateGap))
+                PlateBar(picture, counted.size - total, counted.size)
             }
         },
         count = {
@@ -172,7 +174,7 @@ fun LevelScreen(level: String, goal: Goal) {
         title = if (goal == Goal.Played) "$level 没玩过的" else "$level ${goal.requirement}",
         source = PickSource.OfLevel(level, goal),
         left = left,
-        plates = { PlateBar(null, entries.size - left.size, entries.size, Modifier.padding(top = 4.dp, bottom = 12.dp)) },
+        plates = { PlateBar(null, entries.size - left.size, entries.size) },
         count = { LeftCount(left.size, entries.size) },
         done = if (goal == Goal.Played) "全部玩过了" else "全部达成",
     )
@@ -219,20 +221,21 @@ private fun LeftPage(
         },
     ) {
         item(key = "header") {
-            if (wide) {
-                Row(Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.weight(1f).padding(start = PageMargin), content = plates)
-                    Column(Modifier.weight(1f)) {
-                        Column(Modifier.padding(horizontal = PageMargin), content = count)
-                        tabs()
+            Column(Modifier.padding(top = 8.dp)) {
+                Block {
+                    if (wide) {
+                        Row(Modifier.padding(PaneMargin), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), Arrangement.spacedBy(PlateGap), content = plates)
+                            Column(Modifier.weight(1f), content = count)
+                        }
+                    } else {
+                        Column(Modifier.padding(horizontal = PaneMargin).padding(top = 16.dp, bottom = 14.dp)) {
+                            Column(Modifier.padding(bottom = PlateGap), Arrangement.spacedBy(PlateGap), content = plates)
+                            count()
+                        }
                     }
                 }
-            } else {
-                Column(Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.padding(horizontal = PageMargin), content = plates)
-                    Column(Modifier.padding(horizontal = PageMargin), content = count)
-                    tabs()
-                }
+                tabs()
             }
         }
         if (stages.isEmpty()) {

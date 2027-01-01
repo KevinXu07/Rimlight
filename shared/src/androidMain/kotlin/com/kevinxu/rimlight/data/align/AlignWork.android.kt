@@ -24,6 +24,7 @@ import com.kevinxu.rimlight.align.Soundtrack
 import com.kevinxu.rimlight.align.align
 import com.kevinxu.rimlight.align.decodeSound
 import com.kevinxu.rimlight.align.forAnalysis
+import com.kevinxu.rimlight.align.loudness
 import com.kevinxu.rimlight.align.memoryFor
 import com.kevinxu.rimlight.align.writeVideo
 import com.kevinxu.rimlight.platform.AndroidPlatform
@@ -109,7 +110,10 @@ internal class AndroidAlignWork(private val context: Context, private val scope:
         // Once memory runs out in the middle of it, there is no way back.
         val free = Runtime.getRuntime().run { maxMemory() - totalMemory() + freeMemory() }
         if (free < memoryFor(own, added)) throw MediaProblem("视频太长，内存不够。剪短一些再试")
-        val result = withContext(Dispatchers.Default) { align(own.forAnalysis(), added.forAnalysis()) }
+        val (heard, played) = withContext(Dispatchers.Default) { own.forAnalysis() to added.forAnalysis() }
+        val (loudVideo, loudMusic) = withContext(Dispatchers.Default) { loudness(heard) to loudness(played) }
+        _state.update { it.copy(video = it.video?.copy(loudness = loudVideo), music = it.music?.copy(loudness = loudMusic)) }
+        val result = withContext(Dispatchers.Default) { align(heard, played) }
         _state.update { it.copy(result = result) }
         if (result is Alignment.Found) makeClip(delayMs = 0)
         when (result) {

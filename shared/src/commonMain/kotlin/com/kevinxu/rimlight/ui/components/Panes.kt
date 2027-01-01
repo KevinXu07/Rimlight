@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kevinxu.rimlight.data.model.Song
@@ -36,6 +38,9 @@ import kotlin.math.roundToInt
 
 val PaneGap = 12.dp
 val PaneShape = RoundedCornerShape(18.dp)
+
+/** What is on a pane stays this far from its sides. */
+val PaneMargin = 18.dp
 
 /** Turns this into a sheet of glass, whose edge is caught by the light from above. */
 @Composable
@@ -52,10 +57,18 @@ fun Modifier.fadingTop(): Modifier = graphicsLayer { compositingStrategy = Compo
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = end), size = size.copy(height = end), blendMode = BlendMode.DstIn)
 }
 
-/** The same to both sides, for what rolls past in the middle of a page and not from one edge of the screen to the other. */
-fun Modifier.fadingSides(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+/** The same at the bottom, for what does not go on to the edge of the screen. */
+fun Modifier.fadingBottom(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
     drawContent()
-    val part = 48.dp.toPx() / size.width
+    val height = 18.dp.toPx()
+    val fade = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - height, endY = size.height)
+    drawRect(fade, topLeft = Offset(0f, size.height - height), size = size.copy(height = height), blendMode = BlendMode.DstIn)
+}
+
+/** The same to both sides, for what rolls past in the middle of a page and not from one edge of the screen to the other. */
+fun Modifier.fadingSides(reach: Dp = 48.dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val part = reach.toPx() / size.width
     val fade = Brush.horizontalGradient(0f to Color.Transparent, part to Color.Black, 1f - part to Color.Black, 1f to Color.Transparent)
     drawRect(fade, blendMode = BlendMode.DstIn)
 }
@@ -87,6 +100,20 @@ fun PaneHeading(title: String, note: String? = null) {
     }
 }
 
+/** [Block] with a heading. With [toEdges] its content reaches the sides, as lines to tap do, and keeps the [PaneMargin] itself. */
+@Composable
+fun TitledBlock(title: String, modifier: Modifier = Modifier, trailing: String? = null, toEdges: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    Block(modifier) {
+        Column(Modifier.padding(horizontal = if (toEdges) 0.dp else PaneMargin, vertical = 16.dp)) {
+            Row(Modifier.padding(horizontal = if (toEdges) PaneMargin else 0.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Mai.palette.sub, modifier = Modifier.weight(1f))
+                if (trailing != null) Num(trailing, 14.sp, color = Mai.palette.sub)
+            }
+            content()
+        }
+    }
+}
+
 /** Two panes of the same size next to each other. */
 @Composable
 fun SideBySide(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
@@ -114,13 +141,13 @@ fun JacketRow(songs: List<Song>?, count: Int, modifier: Modifier = Modifier) {
 
 /**
  * A scale with the player on it: full ink up to [at], where a longer mark in [color] stands, and on to [reach] in that
- * colour for what is close at hand. Both go from 0 to 1.
+ * colour for what is close at hand. Both go from 0 to 1. With [isLive] it does not grow, but keeps up with work that goes on.
  */
 @Composable
-fun Ruler(at: Float, color: Color, modifier: Modifier = Modifier, reach: Float = at, marks: Int = 50) {
+fun Ruler(at: Float, color: Color, modifier: Modifier = Modifier, reach: Float = at, marks: Int = 50, isLive: Boolean = false) {
     val ink = Mai.palette.ink
-    val here by grownTo(at, 800)
-    val there by grownTo(reach, 900)
+    val here by if (isLive) rememberUpdatedState(at) else grownTo(at, 800)
+    val there by if (isLive) rememberUpdatedState(reach) else grownTo(reach, 900)
     Canvas(modifier.fillMaxWidth().height(18.dp)) {
         val thin = 2.dp.toPx()
         val step = (size.width - thin) / marks

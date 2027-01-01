@@ -106,29 +106,31 @@ internal fun PickSource.entries(library: SongLibrary?, player: PlayerState?): Li
 fun Milestones(entries: List<ProgressEntry>, onOpen: (Goal) -> Unit) {
     val total = entries.size
     val goals = remember(entries) { LEVEL_GOALS.map { goal -> goal to entries.count { goal.isMetBy(it.record) } } }
-    if (isWide()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            goals.forEach { (goal, count) ->
-                Column(Modifier.weight(1f).clickableNoRipple { onOpen(goal) }) {
-                    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MilestoneName(goal, Modifier.weight(1f))
-                        MilestoneCount(count, total)
+    Block(Modifier.padding(top = 14.dp)) {
+        if (isWide()) {
+            Row(Modifier.fillMaxWidth().padding(PaneMargin), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                goals.forEach { (goal, count) ->
+                    Column(Modifier.weight(1f).clickableNoRipple { onOpen(goal) }) {
+                        Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MilestoneName(goal, Modifier.weight(1f))
+                            MilestoneCount(count, total)
+                        }
+                        MilestoneGauge(count, total)
                     }
-                    MilestoneGauge(count, total)
                 }
             }
-        }
-    } else {
-        Column(Modifier.padding(top = 14.dp)) {
-            goals.forEach { (goal, count) ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(goal) }.height(40.dp).padding(horizontal = PageMargin),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MilestoneName(goal, Modifier.width(56.dp))
-                    MilestoneGauge(count, total, Modifier.weight(1f))
-                    Box(Modifier.width(88.dp).padding(end = 8.dp), contentAlignment = Alignment.CenterEnd) { MilestoneCount(count, total) }
-                    Chevron()
+        } else {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                goals.forEach { (goal, count) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(goal) }.height(40.dp).padding(horizontal = PaneMargin),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MilestoneName(goal, Modifier.width(56.dp))
+                        MilestoneGauge(count, total, Modifier.weight(1f))
+                        Box(Modifier.width(88.dp).padding(end = 8.dp), contentAlignment = Alignment.CenterEnd) { MilestoneCount(count, total) }
+                        Chevron()
+                    }
                 }
             }
         }
@@ -145,7 +147,7 @@ private fun MilestoneName(goal: Goal, modifier: Modifier) {
 /** [count] out of [total]. */
 @Composable
 internal fun MilestoneCount(count: Int, total: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.shrinkToFit(), verticalAlignment = Alignment.CenterVertically) {
         Num("$count", 17.sp)
         Num(" / $total", 13.sp, color = Mai.palette.sub)
     }

@@ -2,6 +2,7 @@ package com.kevinxu.rimlight.ui.contest
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,7 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,9 +83,9 @@ fun ContestMatchScreen(id: String) {
     ) {
         item(key = "sides") { Sides(contest, match) }
         item(key = "songs") {
-            BlockTitle("曲目 · ${contest.describe(rule)}", top = 24.dp)
+            BlockTitle(contest.describe(rule), top = 24.dp)
             Block {
-                Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.padding(vertical = 8.dp)) {
                     songs.forEachIndexed { index, song ->
                         val action = when {
                             isDrawn(index) -> "抽取"
@@ -93,7 +97,7 @@ fun ContestMatchScreen(id: String) {
                             song?.songId,
                             song?.title ?: "第 ${index + 1} 首",
                             onClick = if (match.isReady) settle else null,
-                            margin = 14.dp,
+                            margin = 18.dp,
                             trailing = {
                                 if (match.isReady && song == null) InsetLabel(action)
                                 else if (match.isReady && song != null) RemoveButton("去掉 ${song.title}") { editor.change { withSong(match, index, null) } }
@@ -108,22 +112,16 @@ fun ContestMatchScreen(id: String) {
                 }
             }
         }
-        for (player in listOf(a, b)) {
-            val played = event.playedIn(match, player)
-            item(key = "played $player") {
-                BlockTitle("成绩 · ${contest.nameOf(player)}", top = 24.dp)
-                Block {
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        played.forEach { one ->
-                            PlayedLine(one, margin = 14.dp, onRemove = { editor.change { withoutScore(one.id) } }.takeIf { match.isReady })
-                        }
-                        if (match.isReady && played.size < songs.size) {
-                            LineItem(if (played.isEmpty()) "录入成绩" else "录入其余的", onClick = { navigator.push(Route.ContestEntry(match = match.id, player = player)) }) { Chevron() }
-                        } else if (played.isEmpty()) {
-                            LineItem("没有录入", titleColor = Mai.palette.sub)
-                        }
-                    }
+        item(key = "played") {
+            val place = Modifier.padding(horizontal = PageMargin).padding(top = PaneGap)
+            // Half the width does not hold a rate in large type.
+            if (LocalDensity.current.fontScale > 1.3f) {
+                Column(place, verticalArrangement = Arrangement.spacedBy(PaneGap)) {
+                    Scores(contest, match, a, b, Modifier.fillMaxWidth())
+                    Scores(contest, match, b, a, Modifier.fillMaxWidth())
                 }
+            } else {
+                SideBySide(place, first = { Scores(contest, match, a, b, it) }, second = { Scores(contest, match, b, a, it) })
             }
         }
         item(key = "decide") {
@@ -137,33 +135,69 @@ fun ContestMatchScreen(id: String) {
     }
 }
 
-/** The two, with the result, or with how things stand by the scores so far. */
+/** The two facing each other, with the result, or with how things stand by the scores so far. */
 @Composable
 private fun Sides(contest: Contest, match: Match) {
-    val p = Mai.palette
-    val by = contest.event?.format?.decideBy ?: DecideBy.Total
     val shown = match.result ?: contest.outcome(match)
     Column(Modifier.padding(horizontal = PageMargin).padding(top = 12.dp)) {
-        listOf(match.a.player to shown?.scoreA, match.b.player to shown?.scoreB).forEachIndexed { i, (player, score) ->
-            val isBehind = match.result != null && match.result.winner != player
-            Row(Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    contest.nameOf(player),
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isBehind) p.sub else p.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                if (score != null) {
-                    if (by == DecideBy.Total) Rate(score, 22.sp, color = if (isBehind) p.sub else p.ink) else Num("$score", 26.sp, color = if (isBehind) p.sub else p.ink)
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Side(contest, match, match.a.player, shown, shown?.scoreA, Alignment.Start)
+            Num("VS", 17.sp, Modifier.padding(horizontal = 14.dp), color = Mai.palette.sub)
+            Side(contest, match, match.b.player, shown, shown?.scoreB, Alignment.End)
         }
         if (match.result == null && shown != null) {
             val note = if (shown.winner == 0) "按录入的成绩，两人完全打平" else "按录入的成绩，${contest.nameOf(shown.winner)} 领先"
-            Text(note, fontSize = 14.sp, color = p.sub, modifier = Modifier.padding(top = 8.dp))
+            Text(note, fontSize = 14.sp, color = Mai.palette.sub, modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Side(contest: Contest, match: Match, player: Int?, shown: Result?, score: Int?, side: Alignment.Horizontal) {
+    val p = Mai.palette
+    val isBehind = match.result != null && match.result.winner != player
+    Column(Modifier.weight(1f), horizontalAlignment = side) {
+        FitText(contest.nameOf(player), 26.sp, if (isBehind) p.sub else p.ink)
+        if (score != null) {
+            val color = if (shown?.winner == player) p.ink else p.sub
+            val by = contest.event?.format?.decideBy ?: DecideBy.Total
+            Box(Modifier.padding(top = 6.dp)) { if (by == DecideBy.Total) Rate(score, 20.sp, color = color) else Num("$score", 34.sp, color = color) }
+        }
+    }
+}
+
+/** What one of the two has played, next to the [other]. */
+@Composable
+private fun Scores(contest: Contest, match: Match, player: Int, other: Int, modifier: Modifier) {
+    val p = Mai.palette
+    val navigator = LocalNavigator.current
+    val editor = rememberContestEditor()
+    val event = contest.event ?: return
+    val played = event.playedIn(match, player)
+    val against = event.playedIn(match, other)
+    Column(modifier.glass().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column {
+            Row { FlexText(contest.nameOf(player), 13.sp, p.sub, FontWeight.Bold) }
+            if (played.isEmpty() && !match.isReady) Text("没有录入", fontSize = 14.sp, color = p.sub, modifier = Modifier.padding(top = 8.dp))
+            played.forEach { one ->
+                val isBetter = against.none { it.songId == one.songId && it.rate > one.rate }
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Row { FlexText(one.title, 13.sp, p.sub) }
+                        Rate(one.rate, 18.sp, Modifier.padding(top = 2.dp), color = if (isBetter) p.ink else p.sub)
+                        Num("DX ${one.dx}", 12.sp, Modifier.padding(top = 2.dp), color = p.sub)
+                    }
+                    if (match.isReady) RemoveButton("删除 ${contest.nameOf(player)} 的 ${one.title}", Modifier.offset(x = 10.dp)) { editor.change { withoutScore(one.id) } }
+                }
+            }
+        }
+        if (match.isReady && played.size < event.songsOf(match).size) {
+            Box(
+                Modifier.padding(top = 14.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(8.dp)).background(p.ink.copy(alpha = 0.08f))
+                    .clickable(role = Role.Button) { navigator.push(Route.ContestEntry(match = match.id, player = player)) }
+                    .semantics { contentDescription = "录入 ${contest.nameOf(player)} 的成绩" },
+                contentAlignment = Alignment.Center,
+            ) { Text(if (played.isEmpty()) "录入成绩" else "录入其余的", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = p.ink) }
         }
     }
 }

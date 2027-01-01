@@ -139,15 +139,15 @@ internal fun RowScope.ChartMarks(pick: SongPick) {
 /** A song somebody has played, with its result. */
 @Composable
 internal fun PlayedLine(played: Played, margin: Dp = PageMargin, onRemove: (() -> Unit)?) {
-    SongLine(played.songId, played.title, null, margin = margin, trailing = onRemove?.let { { RemoveButton("删除 ${played.title}", it) } }) {
+    SongLine(played.songId, played.title, null, margin = margin, trailing = onRemove?.let { { RemoveButton("删除 ${played.title}", onClick = it) } }) {
         Rate(played.rate, 14.sp)
         Num("DX ${played.dx}", 13.sp, color = Mai.palette.sub)
     }
 }
 
 @Composable
-internal fun RemoveButton(label: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+internal fun RemoveButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(MiuixIcons.Close, contentDescription = label, modifier = Modifier.size(18.dp), tint = Mai.palette.sub)
     }
 }

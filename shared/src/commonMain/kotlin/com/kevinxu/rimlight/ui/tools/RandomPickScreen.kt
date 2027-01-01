@@ -8,7 +8,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -43,6 +41,8 @@ import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.model.SongHit
 import com.kevinxu.rimlight.data.model.pick
 import com.kevinxu.rimlight.ui.components.*
+import com.kevinxu.rimlight.ui.detail.jacketShine
+import com.kevinxu.rimlight.ui.home.boardShine
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.songs.toggle
@@ -183,23 +183,28 @@ fun RandomPickScreen(from: PickSource? = null) {
     val button = @Composable { modifier: Modifier -> DrawButton(pool.size, first = drawn.isEmpty(), modifier, ::draw) }
 
     val height = LocalWindowInfo.current.containerDpSize.height
-    SubPageFrame("随机选曲") {
-        if (isWide()) {
-            Row(Modifier.fillMaxWidth().weight(1f).padding(pagePadding(BoardWidth))) {
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                    covers((height - 270.dp).coerceIn(96.dp, 320.dp), Modifier.fadingSides())
-                    result(Modifier.padding(top = 14.dp))
-                    button(Modifier.padding(top = 12.dp, bottom = subPageBottom() - 12.dp))
+    // Lit by the jacket the reel has stopped at. That stays on until there is another one.
+    LitPage(lightOf(jacketShine(shown?.song) ?: boardShine())) {
+        SubPageFrame("随机选曲") {
+            if (isWide()) {
+                Row(Modifier.fillMaxWidth().weight(1f).padding(pagePadding(BoardWidth))) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                        covers((height - 270.dp).coerceIn(96.dp, 320.dp), Modifier.fadingSides())
+                        result(Modifier.padding(top = 14.dp))
+                        button(Modifier.padding(top = 12.dp, bottom = subPageBottom() - 12.dp))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        ruleSheet(Modifier.padding(top = 8.dp, bottom = subPageBottom()))
+                    }
                 }
-                ruleSheet(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = subPageBottom()))
+            } else {
+                Column(Modifier.fillMaxWidth().weight(1f).fadingBottom().verticalScroll(rememberScrollState())) {
+                    covers((height * 0.225f).coerceIn(150.dp, 240.dp), Modifier.padding(top = 8.dp))
+                    result(Modifier.padding(top = 16.dp))
+                    ruleSheet(Modifier.padding(top = PaneGap, bottom = 20.dp))
+                }
+                button(Modifier.padding(top = 8.dp, bottom = subPageBottom() - 12.dp))
             }
-        } else {
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                covers((height * 0.225f).coerceIn(150.dp, 240.dp), Modifier.padding(top = 8.dp))
-                result(Modifier.padding(top = 16.dp))
-                ruleSheet(Modifier.padding(bottom = 12.dp))
-            }
-            button(Modifier.padding(top = 8.dp, bottom = subPageBottom() - 12.dp))
         }
     }
 }
@@ -302,9 +307,9 @@ private fun Result(shown: SongHit?, record: Record?, rolling: Boolean, hint: Str
     val p = Mai.palette
     val told by animateFloatAsState(if (rolling || shown == null) 0f else 1f, tween(if (rolling) 120 else 360), label = "resultTold")
     Box(
-        modifier.padding(horizontal = PageMargin).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.fill)
+        modifier.padding(horizontal = PageMargin).fillMaxWidth().glass()
             .clickable(enabled = !rolling && shown != null, role = Role.Button, onClick = onOpen)
-            .padding(16.dp),
+            .padding(horizontal = PaneMargin, vertical = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (hint != null) Text(hint, fontSize = 15.sp, color = p.sub)
@@ -345,27 +350,29 @@ private fun Result(shown: SongHit?, record: Record?, rolling: Boolean, hint: Str
 private fun Rules(rules: PickRules, byResult: Boolean, modifier: Modifier, onChange: ((PickRules) -> PickRules) -> Unit) {
     val levels = rules.levels
     val open = "不限"
-    Column(modifier.padding(horizontal = PageMargin)) {
-        Rule("难度") { if (rules.difficulties.isEmpty()) Open(open) }
-        DifficultyToggles(rules.difficulties, { picked -> onChange { it.copy(difficulties = it.difficulties.toggle(picked)) } })
+    Block(modifier) {
+        Column(Modifier.padding(horizontal = PaneMargin).padding(top = 14.dp, bottom = 18.dp)) {
+            Rule("难度", top = 0.dp) { if (rules.difficulties.isEmpty()) Open(open) }
+            DifficultyToggles(rules.difficulties, { picked -> onChange { it.copy(difficulties = it.difficulties.toggle(picked)) } })
 
-        Rule("等级", bottom = 0.dp) {
-            if (rules.anyLevel) Open(open) else Num(listOf(LevelLabels[levels.first], LevelLabels[levels.last]).distinct().joinToString(" – "), 18.sp)
-        }
-        RangePicker(
-            value = levels.first.toFloat()..levels.last.toFloat(),
-            onValueChange = { range -> onChange { it.withLevels(range.start.roundToInt()..range.endInclusive.roundToInt()) } },
-            bounds = 0f..LevelLabels.lastIndex.toFloat(),
-            label = "等级",
-            format = { LevelLabels[it.roundToInt()] },
-        )
+            Rule("等级", bottom = 0.dp) {
+                if (rules.anyLevel) Open(open) else Num(listOf(LevelLabels[levels.first], LevelLabels[levels.last]).distinct().joinToString(" – "), 18.sp)
+            }
+            RangePicker(
+                value = levels.first.toFloat()..levels.last.toFloat(),
+                onValueChange = { range -> onChange { it.withLevels(range.start.roundToInt()..range.endInclusive.roundToInt()) } },
+                bounds = 0f..LevelLabels.lastIndex.toFloat(),
+                label = "等级",
+                format = { LevelLabels[it.roundToInt()] },
+            )
 
-        if (byResult) ResultRule(rules, onChange)
+            if (byResult) ResultRule(rules, onChange)
 
-        Rule("流派", top = if (byResult) 18.dp else 10.dp) { if (rules.genres.isEmpty()) Open(open) }
-        ChoiceFlow {
-            Genre.entries.filter { it != Genre.UTAGE }.forEach { genre ->
-                Choice(genre.label, genre in rules.genres, { onChange { it.copy(genres = it.genres.toggle(genre)) } })
+            Rule("流派", top = if (byResult) 18.dp else 10.dp) { if (rules.genres.isEmpty()) Open(open) }
+            ChoiceFlow {
+                Genre.entries.filter { it != Genre.UTAGE }.forEach { genre ->
+                    Choice(genre.label, genre in rules.genres, { onChange { it.copy(genres = it.genres.toggle(genre)) } })
+                }
             }
         }
     }
@@ -406,7 +413,7 @@ private fun SourceNote(from: PickSource, modifier: Modifier) {
         fontSize = 14.sp,
         lineHeight = 20.sp,
         color = Mai.palette.sub,
-        modifier = modifier.padding(horizontal = PageMargin).padding(top = 18.dp),
+        modifier = modifier.padding(horizontal = PageMargin).padding(top = 6.dp),
     )
 }
 

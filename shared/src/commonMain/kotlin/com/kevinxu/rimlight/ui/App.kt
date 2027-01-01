@@ -36,6 +36,7 @@ import com.kevinxu.rimlight.ui.main.hasSystemBottomBar
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Navigator
 import com.kevinxu.rimlight.ui.navigation.Route
+import com.kevinxu.rimlight.ui.home.BoardPage
 import com.kevinxu.rimlight.ui.home.LooksScreen
 import com.kevinxu.rimlight.ui.home.warmUpHome
 import com.kevinxu.rimlight.ui.scores.Best50PictureScreen
@@ -156,32 +157,32 @@ private fun AppNavHost() {
                 transition = NavTransitions.Modal,
                 swipeDismiss = NavSwipeDirection.TopToBottom,
             ) { CoverViewerScreen(it.songId) }
-            entry<Route.Login>(transition = NavTransitions.Modal) { LoginScreen() }
-            entry<Route.Best50Picture>(swipeDismiss = swipeBack) { Best50PictureScreen(it.of) }
-            entry<Route.Scores>(swipeDismiss = swipeBack) { ScoresScreen() }
-            entry<Route.Changes>(swipeDismiss = swipeBack) { ChangesScreen() }
-            entry<Route.Suggestions>(swipeDismiss = swipeBack) { SuggestionsScreen() }
-            entry<Route.Strengths>(swipeDismiss = swipeBack) { StrengthsScreen() }
-            entry<Route.Pattern>(swipeDismiss = swipeBack) { PatternScreen(it.id) }
-            entry<Route.Short>(swipeDismiss = swipeBack) { ShortScreen(it.by) }
-            entry<Route.RatingCalculator>(swipeDismiss = swipeBack) { RatingCalculatorScreen() }
-            entry<Route.FinaleConverter>(swipeDismiss = swipeBack) { FinaleConverterScreen() }
-            entry<Route.VersionProgress>(swipeDismiss = swipeBack) { VersionProgressScreen() }
-            entry<Route.LevelProgress>(swipeDismiss = swipeBack) { LevelProgressScreen() }
-            entry<Route.Plate>(swipeDismiss = swipeBack) { PlateScreen(it.set, it.goal) }
-            entry<Route.Level>(swipeDismiss = swipeBack) { LevelScreen(it.level, it.goal) }
+            entry<Route.Login>(transition = NavTransitions.Modal) { BoardPage { LoginScreen() } }
+            entry<Route.Best50Picture>(swipeDismiss = swipeBack) { route -> BoardPage { Best50PictureScreen(route.of) } }
+            entry<Route.Scores>(swipeDismiss = swipeBack) { BoardPage { ScoresScreen() } }
+            entry<Route.Changes>(swipeDismiss = swipeBack) { BoardPage { ChangesScreen() } }
+            entry<Route.Suggestions>(swipeDismiss = swipeBack) { BoardPage { SuggestionsScreen() } }
+            entry<Route.Strengths>(swipeDismiss = swipeBack) { BoardPage { StrengthsScreen() } }
+            entry<Route.Pattern>(swipeDismiss = swipeBack) { route -> BoardPage { PatternScreen(route.id) } }
+            entry<Route.Short>(swipeDismiss = swipeBack) { route -> BoardPage { ShortScreen(route.by) } }
+            entry<Route.RatingCalculator>(swipeDismiss = swipeBack) { BoardPage { RatingCalculatorScreen() } }
+            entry<Route.FinaleConverter>(swipeDismiss = swipeBack) { BoardPage { FinaleConverterScreen() } }
+            entry<Route.VersionProgress>(swipeDismiss = swipeBack) { BoardPage { VersionProgressScreen() } }
+            entry<Route.LevelProgress>(swipeDismiss = swipeBack) { BoardPage { LevelProgressScreen() } }
+            entry<Route.Plate>(swipeDismiss = swipeBack) { route -> BoardPage { PlateScreen(route.set, route.goal) } }
+            entry<Route.Level>(swipeDismiss = swipeBack) { route -> BoardPage { LevelScreen(route.level, route.goal) } }
             entry<Route.RandomPick>(swipeDismiss = swipeBack) { RandomPickScreen(it.from) }
-            entry<Route.Align>(swipeDismiss = swipeBack) { AlignScreen() }
-            entry<Route.Contest>(swipeDismiss = swipeBack) { ContestScreen() }
-            entry<Route.ContestPlayers>(swipeDismiss = swipeBack) { ContestPlayersScreen() }
-            entry<Route.ContestSetup>(swipeDismiss = swipeBack) { ContestSetupScreen() }
-            entry<Route.ContestPools>(swipeDismiss = swipeBack) { ContestPoolsScreen() }
-            entry<Route.ContestPool>(swipeDismiss = swipeBack) { ContestPoolScreen(it.id, it.level) }
-            entry<Route.ContestMatch>(swipeDismiss = swipeBack) { ContestMatchScreen(it.id) }
+            entry<Route.Align>(swipeDismiss = swipeBack) { BoardPage { AlignScreen() } }
+            entry<Route.Contest>(swipeDismiss = swipeBack) { BoardPage { ContestScreen() } }
+            entry<Route.ContestPlayers>(swipeDismiss = swipeBack) { BoardPage { ContestPlayersScreen() } }
+            entry<Route.ContestSetup>(swipeDismiss = swipeBack) { BoardPage { ContestSetupScreen() } }
+            entry<Route.ContestPools>(swipeDismiss = swipeBack) { BoardPage { ContestPoolsScreen() } }
+            entry<Route.ContestPool>(swipeDismiss = swipeBack) { route -> BoardPage { ContestPoolScreen(route.id, route.level) } }
+            entry<Route.ContestMatch>(swipeDismiss = swipeBack) { route -> BoardPage { ContestMatchScreen(route.id) } }
             entry<Route.ContestDraw>(swipeDismiss = swipeBack) { ContestDrawScreen(it.match, it.place) }
-            entry<Route.ContestEntry>(swipeDismiss = swipeBack) { ContestEntryScreen(it) }
-            entry<Route.Looks>(swipeDismiss = swipeBack) { LooksScreen() }
-            entry<Route.About>(swipeDismiss = swipeBack) { AboutScreen() }
+            entry<Route.ContestEntry>(swipeDismiss = swipeBack) { route -> BoardPage { ContestEntryScreen(route) } }
+            entry<Route.Looks>(swipeDismiss = swipeBack) { BoardPage { LooksScreen() } }
+            entry<Route.About>(swipeDismiss = swipeBack) { BoardPage { AboutScreen() } }
         }
     }
 }

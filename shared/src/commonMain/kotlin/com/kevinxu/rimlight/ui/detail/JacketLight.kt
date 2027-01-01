@@ -16,10 +16,14 @@ import kotlinx.coroutines.withContext
 
 /** The page of a song is lit by its jacket. */
 @Composable
-internal fun jacketLight(song: Song): Light {
+internal fun jacketLight(song: Song): Light = lightOf(jacketShine(song))
+
+/** Null as long as there is no [song], and until its jacket is there. */
+@Composable
+internal fun jacketShine(song: Song?): Shine? {
     val context = LocalPlatformContext.current
-    val shine by produceState(shines[song.id], song.id) { value = shine(song, context) }
-    return lightOf(shine)
+    val shine by produceState(song?.let { shines[it.id] }, song?.id) { value = song?.let { shine(it, context) } }
+    return shine
 }
 
 /** By id of the song, the last ones looked at. Only touched on the main thread. */

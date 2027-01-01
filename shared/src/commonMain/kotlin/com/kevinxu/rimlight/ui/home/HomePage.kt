@@ -271,8 +271,8 @@ private fun LatestGains(day: DayOfGains, color: Color, modifier: Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = p.ink,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
+                    softWrap = false,
+                    modifier = Modifier.padding(top = 2.dp).shrinkToFit(),
                 )
             }
             Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -475,7 +475,7 @@ private fun Progress(title: String, count: Int, total: Int, color: Color, modifi
     val p = Mai.palette
     Pane(onClick, modifier) {
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.padding(top = 4.dp).shrinkToFit(), verticalAlignment = Alignment.Bottom) {
             Num("$count", 28.sp)
             Num(" / $total", 14.sp, Modifier.padding(bottom = 4.dp), color = p.sub)
         }

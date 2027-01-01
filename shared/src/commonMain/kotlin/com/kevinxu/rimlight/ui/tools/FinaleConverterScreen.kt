@@ -45,30 +45,34 @@ fun FinaleConverterScreen() {
         item(key = "result") { Result(result) }
         item(key = "grid") {
             val p = Mai.palette
-            Column(Modifier.padding(horizontal = PageMargin).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.padding(start = 60.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    JudgeCols.forEach { Text(it, fontSize = 12.sp, color = p.sub, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
-                }
-                NoteRows.forEachIndexed { row, note ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Num(note, 15.sp, Modifier.width(54.dp))
-                        JudgeCols.forEachIndexed { col, judge ->
-                            val i = row * 4 + col
-                            NumberCell(cells[i], { cells[i] = it.filter(Char::isDigit).take(4) }, "$note $judge", Modifier.weight(1f))
+            Block(Modifier.padding(top = 14.dp)) {
+                Column(Modifier.padding(horizontal = PaneMargin).padding(top = 14.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(start = 60.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        JudgeCols.forEach { Text(it, fontSize = 12.sp, color = p.sub, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+                    }
+                    NoteRows.forEachIndexed { row, note ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Num(note, 15.sp, Modifier.width(54.dp))
+                            JudgeCols.forEachIndexed { col, judge ->
+                                val i = row * 4 + col
+                                NumberCell(cells[i], { cells[i] = it.filter(Char::isDigit).take(4) }, "$note $judge", Modifier.weight(1f))
+                            }
                         }
                     }
                 }
             }
         }
         item(key = "break") {
-            Column(Modifier.padding(horizontal = PageMargin).padding(top = 28.dp)) {
-                NumberField(breakScore, { breakScore = it.filter(Char::isDigit).take(7) }, "BREAK 得分，可不填", "0")
-                Text(
-                    "BREAK 全部 Perfect 时，填得分能算出准确值",
-                    fontSize = 13.sp,
-                    color = Mai.palette.sub,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+            Block(Modifier.padding(top = PaneGap)) {
+                Column(Modifier.padding(horizontal = PaneMargin, vertical = 16.dp)) {
+                    NumberField(breakScore, { breakScore = it.filter(Char::isDigit).take(7) }, "BREAK 得分，可不填", "0")
+                    Text(
+                        "BREAK 全部 Perfect 时，填得分能算出准确值",
+                        fontSize = 13.sp,
+                        color = Mai.palette.sub,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
             }
         }
     }

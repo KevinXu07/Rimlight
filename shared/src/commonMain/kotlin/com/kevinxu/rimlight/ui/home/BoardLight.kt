@@ -15,6 +15,7 @@ import com.kevinxu.rimlight.resources.Res
 import com.kevinxu.rimlight.resources.look_board
 import com.kevinxu.rimlight.ui.components.Drawing
 import com.kevinxu.rimlight.ui.components.Light
+import com.kevinxu.rimlight.ui.components.LitPage
 import com.kevinxu.rimlight.ui.components.Shine
 import com.kevinxu.rimlight.ui.components.lightOf
 import com.kevinxu.rimlight.ui.components.picture
@@ -28,13 +29,20 @@ import org.jetbrains.compose.resources.getSystemResourceEnvironment
 
 /** The upper screen lights what is around it: the main pages take their colours from the board the player has chosen. */
 @Composable
-internal fun boardLight(): Light {
+internal fun boardLight(): Light = lightOf(boardShine())
+
+/** Page that a tool opens on, in the same light as the main pages. */
+@Composable
+internal fun BoardPage(content: @Composable () -> Unit) = LitPage(boardLight(), content)
+
+@Composable
+internal fun boardShine(): Shine? {
     val context = LocalPlatformContext.current
     val settings by LocalAppGraph.current.settings.settings.collectAsStateWithLifecycle()
     val board = settings.outfit.orElse(gameOutfit()).orElse(Outfit.Default).board!!
     // Coming back to the page finds the light on. After a change of boards the old one shines until the new one does.
     val shine by produceState(shines[board] ?: shines.values.lastOrNull(), board) { value = shine(board, context) ?: value }
-    return lightOf(shine)
+    return shine
 }
 
 /** By id of the board. Only touched on the main thread. */

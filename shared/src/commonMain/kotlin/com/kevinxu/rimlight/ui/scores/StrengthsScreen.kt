@@ -15,10 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,7 +29,6 @@ import com.kevinxu.rimlight.data.model.Analysis
 import com.kevinxu.rimlight.data.model.PatternForm
 import com.kevinxu.rimlight.data.model.Strengths
 import com.kevinxu.rimlight.ui.components.*
-import com.kevinxu.rimlight.ui.home.boardLight
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.theme.Mai
@@ -49,7 +50,7 @@ fun StrengthsScreen() {
     val navigator = LocalNavigator.current
     val analysis by LocalAppGraph.current.analysis.collectAsStateWithLifecycle()
     val wide = isWide()
-    val color = boardLight().color
+    val color = lightColor()
     StandingList("弱点分析") { line ->
         val strengths = when (val result = analysis) {
             null -> return@StandingList
@@ -63,20 +64,20 @@ fun StrengthsScreen() {
             is Analysis.Done -> result.strengths
         }
         val patterns = @Composable {
-            if (strengths.patterns.isNotEmpty()) PatternBars(strengths, color, top = if (wide) 8.dp else 28.dp) { navigator.push(Route.Pattern(it.pattern.id)) }
+            if (strengths.patterns.isNotEmpty()) PatternBars(strengths, color, Modifier.padding(top = if (wide) 8.dp else PaneGap)) { navigator.push(Route.Pattern(it.pattern.id)) }
         }
         if (wide) {
             line("summary") {
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Usual(strengths)
+                        Usual(strengths, color)
                         Levels(strengths, color)
                     }
                     Column(Modifier.weight(1f)) { patterns() }
                 }
             }
         } else {
-            line("usual") { Usual(strengths) }
+            line("usual") { Usual(strengths, color) }
             line("levels") { Levels(strengths, color) }
             line("patterns") { patterns() }
         }
@@ -93,18 +94,22 @@ fun PatternScreen(id: Int) {
     val analysis by graph.analysis.collectAsStateWithLifecycle()
     val strengths = (analysis as? Analysis.Done)?.strengths
     val pattern = all?.patterns?.firstOrNull { it.id == id }
-    val color = boardLight().color
+    val color = lightColor()
     StandingList(pattern?.name.orEmpty()) { line ->
         if (pattern == null || strengths == null) return@StandingList
         val form = strengths.patterns.firstOrNull { it.pattern.id == id }
         line("about") {
-            Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp)) {
-                if (pattern.about.isNotEmpty()) Text(pattern.about, fontSize = 15.sp, lineHeight = 22.sp, color = Mai.palette.ink)
+            Column(Modifier.padding(top = 8.dp)) {
+                if (pattern.about.isNotEmpty()) {
+                    Text(pattern.about, fontSize = 15.sp, lineHeight = 22.sp, color = Mai.palette.ink, modifier = Modifier.padding(horizontal = PageMargin).padding(bottom = 16.dp))
+                }
                 if (form != null) {
-                    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        Figure("超过的玩家", percent(form.share))
-                        Figure("你的平时", percent(strengths.usual))
-                        Figure("打过的谱面", "${form.charts}")
+                    Block {
+                        Row(Modifier.padding(horizontal = PaneMargin, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                            Figure("超过的玩家", percent(form.share))
+                            Figure("你的平时", percent(strengths.usual))
+                            Figure("打过的谱面", "${form.charts}")
+                        }
                     }
                 }
             }
@@ -116,7 +121,7 @@ fun PatternScreen(id: Int) {
 }
 
 @Composable
-private fun Usual(strengths: Strengths) {
+private fun Usual(strengths: Strengths, color: Color) {
     val p = Mai.palette
     Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 8.dp)) {
         Text("同样的定数，你平时超过", fontSize = 15.sp, color = p.sub)
@@ -125,7 +130,8 @@ private fun Usual(strengths: Strengths) {
             Num(" %", 26.sp, Modifier.padding(top = 10.dp))
             Text("的水鱼玩家", fontSize = 15.sp, color = p.sub, modifier = Modifier.padding(start = 10.dp, top = 12.dp))
         }
-        Text(verdict(strengths), fontSize = 15.sp, lineHeight = 22.sp, color = p.ink, modifier = Modifier.padding(top = 8.dp))
+        Ruler(strengths.usual.toFloat(), color, Modifier.padding(top = 8.dp))
+        Text(verdict(strengths), fontSize = 15.sp, lineHeight = 22.sp, color = p.ink, modifier = Modifier.padding(top = 14.dp))
     }
 }
 
@@ -152,13 +158,12 @@ private fun Levels(strengths: Strengths, color: Color) {
     // The tallest one takes the whole height; all of them start at zero.
     val most = maxOf(usual, levels.maxOf { it.share })
     val grown by grownTo(1f, 800)
-    Column(Modifier.fillMaxWidth()) {
-        SectionTitle("各等级")
-        Row(Modifier.padding(horizontal = PageMargin), verticalAlignment = Alignment.CenterVertically) {
+    TitledBlock("各等级", Modifier.padding(top = PaneGap)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 14.dp, height = LineWidth).background(p.ink))
             Text("你平时的 ${percent(usual)}", fontSize = 13.sp, color = p.sub, modifier = Modifier.padding(start = 8.dp))
         }
-        Box(Modifier.padding(horizontal = PageMargin).padding(top = 16.dp)) {
+        Box(Modifier.padding(top = 14.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             Row {
                 levels.forEach { level ->
                     // As shown: a column does not end below the line under the same number.
@@ -168,7 +173,7 @@ private fun Levels(strengths: Strengths, color: Color) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // In a row of their own, where neither the columns nor the line get in their way.
-                        Num(percent(level.share), 14.sp, Modifier.height(NumberHeight))
+                        Num(percent(level.share), 14.sp, Modifier.height(NumberHeight).padding(horizontal = 3.dp))
                         Canvas(Modifier.width(ColumnWidth).height(ColumnHeight)) {
                             val height = size.height * (level.share / most).toFloat() * grown
                             drawRoundRect(
@@ -186,7 +191,7 @@ private fun Levels(strengths: Strengths, color: Color) {
                 val thick = LineWidth.toPx()
                 val middle = size.height * (1 - usual / most).toFloat()
                 // Cuts through the columns.
-                drawRect(p.page, Offset(0f, middle - thick * 1.75f), Size(size.width, thick * 3.5f))
+                drawRect(Color.Black, Offset(0f, middle - thick * 1.75f), Size(size.width, thick * 3.5f), blendMode = BlendMode.Clear)
                 drawRect(p.ink, Offset(0f, middle - thick / 2), Size(size.width, thick))
             }
         }
@@ -195,24 +200,23 @@ private fun Levels(strengths: Strengths, color: Color) {
 
 /** Patterns as bars that point away from the usual share, to the left where the player does worse. */
 @Composable
-private fun PatternBars(strengths: Strengths, color: Color, top: Dp, onClick: (PatternForm) -> Unit) {
+private fun PatternBars(strengths: Strengths, color: Color, modifier: Modifier, onClick: (PatternForm) -> Unit) {
     val all = strengths.patterns
     var expanded by rememberSaveable { mutableStateOf(all.size <= ENDS * 2 + 1) }
     val shown = if (expanded) all else all.take(ENDS) + all.takeLast(ENDS)
     // A scale that never gets finer than this keeps small differences looking small.
     val reach = all.maxOf { abs(it.share - strengths.usual) }.coerceAtLeast(0.08)
-    Column(Modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing))) {
-        SectionTitle("各种配置", top = top)
+    TitledBlock("各种配置", modifier.animateContentSize(tween(260, easing = FastOutSlowInEasing)), toEdges = true) {
         Text(
             "中线是你平时的 ${percent(strengths.usual)}，灰色的差别不算明显",
             fontSize = 13.sp,
             color = Mai.palette.sub,
-            modifier = Modifier.padding(horizontal = PageMargin).padding(bottom = 6.dp),
+            modifier = Modifier.padding(horizontal = PaneMargin).padding(bottom = 6.dp),
         )
         shown.forEach { form ->
             key(form.pattern.id) { PatternBar(form, color, ((form.share - strengths.usual) / reach).toFloat()) { onClick(form) } }
         }
-        if (!expanded) TextAction("看全部 ${all.size} 种", { expanded = true }, Modifier.padding(horizontal = PageMargin), Mai.palette.sub)
+        if (!expanded) TextAction("看全部 ${all.size} 种", { expanded = true }, Modifier.padding(horizontal = PaneMargin), Mai.palette.sub)
     }
 }
 
@@ -223,7 +227,7 @@ private fun PatternBar(form: PatternForm, color: Color, lean: Float, onClick: ()
     val grown = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grown.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).height(38.dp).padding(horizontal = PageMargin),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).height(38.dp).padding(horizontal = PaneMargin),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(form.pattern.name, fontSize = 15.sp, color = p.ink, maxLines = 1, modifier = Modifier.width(64.dp))

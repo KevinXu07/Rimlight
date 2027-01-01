@@ -1,5 +1,7 @@
 package com.kevinxu.rimlight.ui.contest
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -9,8 +11,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,28 +83,94 @@ fun ContestScreen() {
 
 private fun LazyListScope.between(contest: Contest, round: Int, onRound: (Int) -> Unit, onShow: (Position) -> Unit) {
     item(key = "begin") {
-        val navigator = LocalNavigator.current
-        Block(Modifier.padding(top = 12.dp)) {
-            PlayersItem(contest)
-            PoolItem(contest)
-            LineItem("开始一场比赛", note = "刷分赛、淘汰赛、小组赛、瑞士轮", onClick = { navigator.push(Route.ContestSetup) }) { Chevron() }
+        Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(PaneGap)) {
+            SideBySide(first = { PlayersPane(contest, it) }, second = { PoolPane(contest, it) })
+            StartPane()
         }
     }
     if (contest.players.isEmpty()) return
     val last = maxOf(contest.played.maxOfOrNull { it.round } ?: 0, round)
-    item(key = "ranking") {
+    item(key = "rounds") {
         val navigator = LocalNavigator.current
-        SectionTitle("成绩排名", top = 32.dp)
+        SectionTitle("成绩排名")
         ChoiceFlow(Modifier.padding(horizontal = PageMargin)) {
             for (one in 1..last) Choice("第 $one 轮", one == round, { onRound(one) })
             // Another one only makes sense after something has been played.
             if (contest.played.any { it.round == last }) Choice("+", false, { onRound(last + 1) })
         }
-        PrimaryButton("录入成绩", { navigator.push(Route.ContestEntry(round)) }, Modifier.padding(horizontal = PageMargin).padding(top = 14.dp, bottom = 8.dp).fillMaxWidth())
+        PrimaryButton("录入成绩", { navigator.push(Route.ContestEntry(round)) }, Modifier.padding(horizontal = PageMargin).padding(top = 14.dp).fillMaxWidth())
     }
     val ranking = contest.ranking(round)
-    if (ranking.isEmpty()) item(key = "none") { Note("这一轮还没有成绩。拍下机台的比赛成绩页，或者手动填写。", Modifier.padding(top = 16.dp)) }
-    ranking(contest, ranking, onShow)
+    item(key = "ranking") {
+        if (ranking.isEmpty()) Note("这一轮还没有成绩。拍下机台的比赛成绩页，或者手动填写。", Modifier.padding(top = 16.dp))
+        else Ranking(contest, ranking, onShow, Modifier.padding(top = PaneGap))
+    }
+}
+
+@Composable
+private fun PlayersPane(contest: Contest, modifier: Modifier) {
+    val navigator = LocalNavigator.current
+    val names = contest.players
+    Pane({ navigator.push(Route.ContestPlayers) }, modifier) {
+        PaneHeading("选手", if (names.isEmpty()) "先把参加的人加进来" else null)
+        if (names.isEmpty()) return@Pane
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+            CountingNum(names.size, 40.sp, Modifier.opticalStart(40.sp))
+            Text("人", fontSize = 14.sp, color = Mai.palette.sub, modifier = Modifier.padding(start = 5.dp, bottom = 7.dp))
+        }
+    }
+}
+
+@Composable
+private fun PoolPane(contest: Contest, modifier: Modifier) {
+    val navigator = LocalNavigator.current
+    val library by LocalAppGraph.current.songs.library.collectAsStateWithLifecycle()
+    val pools = contest.pools
+    val songs = remember(pools, library) {
+        library?.run { pools.flatMap { it.songs }.sortedByDescending { it.ds }.mapNotNull { byId[it.songId] }.distinct().take(3) }
+    }
+    val count = pools.sumOf { it.songs.size }
+    val note = when {
+        pools.isEmpty() -> "正赛从里面抽歌或选歌，可以不用"
+        pools.size == 1 -> "$count 首"
+        else -> "${pools.size} 个，共 $count 首"
+    }
+    Pane({ navigator.push(Route.ContestPools) }, modifier) {
+        PaneHeading("曲池", note)
+        if (count > 0) JacketRow(songs, 3, Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun StartPane() {
+    val navigator = LocalNavigator.current
+    Pane({ navigator.push(Route.ContestSetup) }) {
+        PaneHeading("开始一场比赛", "刷分赛、淘汰赛、小组赛、瑞士轮")
+        BracketFigure(lightColor(), Modifier.padding(top = 16.dp))
+    }
+}
+
+/** The way eight players take to the final from both sides, and in [color] that of the one who wins. */
+@Composable
+private fun BracketFigure(color: Color, modifier: Modifier = Modifier) {
+    val line = Mai.palette.ink.copy(alpha = 0.2f)
+    Canvas(modifier.fillMaxWidth().height(58.dp)) {
+        val stroke = 2.dp.toPx()
+        // Three rounds on each side, and the final between them.
+        val step = size.width / 7
+        fun y(round: Int, match: Int) = (match + 0.5f) * size.height / (4 shr round)
+        fun Path.way(round: Int, match: Int, isLeft: Boolean) {
+            fun x(steps: Float) = if (isLeft) steps * step else size.width - steps * step
+            moveTo(x(round.toFloat()), y(round, match))
+            lineTo(x(round + 1f), y(round, match))
+            if (round < 2) lineTo(x(round + 1f), y(round + 1, match / 2))
+        }
+        val pen = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // In one go, as the lines would show through each other where they meet.
+        drawPath(Path().apply { for (isLeft in listOf(true, false)) for (round in 0..2) for (match in 0 until (4 shr round)) way(round, match, isLeft) }, line, style = pen)
+        drawPath(Path().apply { for (round in 0..2) way(round, 2 shr round, isLeft = true) }, color, style = pen)
+        drawCircle(color, 6.dp.toPx(), center)
+    }
 }
 
 @Composable
@@ -129,27 +202,20 @@ private fun Counted(count: Int) = Row(verticalAlignment = Alignment.CenterVertic
 
 private fun LazyListScope.qualifier(contest: Contest, event: Event, onShow: (Position) -> Unit) {
     val ranking = contest.qualifierRanking()
-    item(key = "time") {
-        val left = event.end?.let { it - rememberNow() }
-        Column(Modifier.padding(horizontal = PageMargin).padding(top = 12.dp)) {
-            Text(if (left != null && left.isPositive()) "刷分赛还剩" else "刷分赛", fontSize = 14.sp, color = Mai.palette.sub)
-            val text = if (left != null && left.isPositive()) left.label() else "已经截止"
-            Text(text, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink, modifier = Modifier.padding(top = 2.dp))
-        }
-    }
+    item(key = "time") { TimeLeft(event) }
     item(key = "songs") {
         val navigator = LocalNavigator.current
-        Block(Modifier.padding(top = 14.dp)) {
-            Column(Modifier.padding(vertical = 6.dp)) {
+        Block(Modifier.padding(top = 18.dp)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
                 event.designated.forEach { song ->
-                    SongLine(song.songId, song.title, { navigator.push(Route.SongDetail(song.songId)) }, margin = 14.dp) {
+                    SongLine(song.songId, song.title, { navigator.push(Route.SongDetail(song.songId)) }, margin = 18.dp) {
                         Num(song.level, 14.sp)
                         TypeMark(if (song.isDx) ChartType.DX else ChartType.SD)
                     }
                 }
+                Text(event.format.qualifyBy.note, fontSize = 13.sp, color = Mai.palette.sub, modifier = Modifier.padding(horizontal = 18.dp).padding(top = 4.dp, bottom = 8.dp))
             }
         }
-        Note(event.format.qualifyBy.note, Modifier.padding(top = 10.dp))
     }
     item(key = "do") {
         val navigator = LocalNavigator.current
@@ -171,35 +237,78 @@ private fun LazyListScope.qualifier(contest: Contest, event: Event, onShow: (Pos
             }
         }
     }
+    item(key = "ranking") {
+        SectionTitle("刷分赛排名", trailing = "${ranking.count { it.isComplete }}/${contest.players.size}")
+        if (ranking.isNotEmpty()) Ranking(contest, ranking, onShow, cut = event.format.mainSize, songs = event.designated.size)
+    }
     // It takes days, so there will be more of both.
     item(key = "more") {
-        Block(Modifier.padding(top = 20.dp)) {
+        Block(Modifier.padding(top = 24.dp)) {
             PlayersItem(contest)
             PoolItem(contest)
         }
     }
-    item(key = "ranking") { SectionTitle("刷分赛排名", trailing = "${ranking.count { it.isComplete }}/${contest.players.size}") }
-    ranking(contest, ranking, onShow, cut = event.format.mainSize, songs = event.designated.size)
+}
+
+/** How long the qualifier still goes on, as time and as a part of all of it. */
+@Composable
+private fun TimeLeft(event: Event) {
+    val now = rememberNow()
+    val left = event.end?.let { it - now }
+    val isOpen = left != null && left.isPositive()
+    Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp)) {
+        Text(if (isOpen) "刷分赛还剩" else "刷分赛", fontSize = 14.sp, color = Mai.palette.sub)
+        if (!isOpen) {
+            Text("已经截止", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink, modifier = Modifier.padding(top = 2.dp))
+            return@Column
+        }
+        Row(verticalAlignment = Alignment.Bottom) {
+            left.parts().forEachIndexed { i, (number, unit) ->
+                RollingNum(number, 46.sp, if (i == 0) Modifier.opticalStart(46.sp) else Modifier.padding(start = 10.dp))
+                Text(unit, fontSize = 15.sp, color = Mai.palette.sub, modifier = Modifier.padding(start = 5.dp, bottom = 9.dp))
+            }
+        }
+        val all = event.start?.let { event.end - it }
+        if (all != null && all.isPositive()) Ruler((1 - left / all).toFloat().coerceIn(0f, 1f), lightColor(), Modifier.padding(top = 10.dp))
+    }
 }
 
 /** [cut] is how many go on, and [songs] how many have to be played. */
-private fun LazyListScope.ranking(contest: Contest, ranking: List<Position>, onShow: (Position) -> Unit, cut: Int = 0, songs: Int = 0) {
-    items(ranking, key = { "player ${it.player}" }) { one ->
-        val p = Mai.palette
-        val isIn = one.isComplete && (cut == 0 || one.place <= cut)
-        Row(
-            Modifier.fillMaxWidth().clickable(enabled = one.songs.isNotEmpty(), role = Role.Button) { onShow(one) }
-                .heightIn(min = 60.dp).padding(horizontal = PageMargin, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Num(if (one.isComplete) "${one.place}" else "–", 22.sp, Modifier.width(40.dp), color = if (isIn) p.ink else p.faint)
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Row { FlexText(contest.nameOf(one.player), 16.sp, if (one.songs.isEmpty()) p.sub else p.ink, FontWeight.Medium) }
-                val note = if (one.isComplete) "${one.songs.size} 首 · DX ${one.dx}" else "打了 ${one.songs.size}/$songs 首"
-                Text(note, fontSize = 13.sp, color = p.sub, modifier = Modifier.padding(top = 2.dp))
+@Composable
+private fun Ranking(contest: Contest, ranking: List<Position>, onShow: (Position) -> Unit, modifier: Modifier = Modifier, cut: Int = 0, songs: Int = 0) {
+    val p = Mai.palette
+    fun isIn(one: Position) = one.isComplete && (cut == 0 || one.place <= cut)
+    Block(modifier) {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            ranking.forEachIndexed { i, one ->
+                if (i > 0 && cut > 0 && isIn(ranking[i - 1]) && !isIn(one)) Cut("前 $cut 名进正赛")
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = one.songs.isNotEmpty(), role = Role.Button) { onShow(one) }
+                        .heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val color = if (one.isComplete && one.place == 1) lightColor() else if (isIn(one)) p.ink else p.faint
+                    Num(if (one.isComplete) "${one.place}" else "–", 24.sp, Modifier.width(38.dp), color = color)
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Row { FlexText(contest.nameOf(one.player), 16.sp, if (one.songs.isEmpty()) p.sub else p.ink, FontWeight.Medium) }
+                        val note = if (one.isComplete) "${one.songs.size} 首 · DX ${one.dx}" else "打了 ${one.songs.size}/$songs 首"
+                        Text(note, fontSize = 13.sp, color = p.sub, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    if (one.songs.isNotEmpty()) Rate(one.rate, 18.sp, color = if (isIn(one)) p.ink else p.sub)
+                }
             }
-            if (one.songs.isNotEmpty()) Rate(one.rate, 18.sp, color = if (isIn) p.ink else p.sub)
         }
+    }
+}
+
+/** Where a table is cut in two: whoever is above goes on. */
+@Composable
+private fun Cut(text: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val color = lightColor()
+        Box(Modifier.weight(1f).height(1.5.dp).background(color.copy(alpha = 0.45f)))
+        Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color)
+        Box(Modifier.weight(1f).height(1.5.dp).background(color.copy(alpha = 0.45f)))
     }
 }
 
@@ -225,20 +334,17 @@ private fun PlayedSheet(contest: Contest?, shown: Position?, onDismiss: () -> Un
 }
 
 private fun LazyListScope.mainStage(contest: Contest, event: Event, bracket: Bracket) {
-    if (bracket.isOver) {
-        item(key = "places") { Places(contest, bracket) }
-    }
+    item(key = "head") { if (bracket.isOver) Places(contest, bracket) else Progress(event, bracket) }
     val open = bracket.matches.filter { it.isReady }
     if (open.isNotEmpty()) {
-        item(key = "open") { SectionTitle("现在可以打", top = 14.dp, trailing = "${open.size}") }
-        items(open, key = { "open ${it.id}" }) { MatchBlock(contest, it) }
+        item(key = "open") { SectionTitle("现在可以打", trailing = "${open.size}") }
+        items(open, key = { "open ${it.id}" }) { OpenMatch(contest, event, it) }
     }
     if (bracket.groupTables.isNotEmpty()) {
         item(key = "groups") {
             SectionTitle("小组积分")
-            bracket.groupTables.forEachIndexed { group, table ->
-                BlockTitle("${Bracket.nameOf(group)} 组", top = if (group == 0) 0.dp else 18.dp)
-                Table(contest, table, event.format.perGroup)
+            Column(verticalArrangement = Arrangement.spacedBy(PaneGap)) {
+                bracket.groupTables.forEachIndexed { group, table -> Table(contest, table, event.format.perGroup, "${Bracket.nameOf(group)} 组") }
             }
         }
     }
@@ -253,42 +359,64 @@ private fun LazyListScope.mainStage(contest: Contest, event: Event, bracket: Bra
         // What comes next is of more interest than what was at first. Nobody has to see the matches that never were.
         val matches = bracket.matches.filter { it.section == section && !it.isReady && !(it.isBye && it.winner == null) }
         if (matches.isEmpty()) return@forEach
-        item(key = "section $section") { SectionTitle(section.label) }
-        items(matches.sortedByDescending { it.round }, key = { "match ${it.id}" }) { MatchBlock(contest, it) }
+        // A single match has the same name as its section.
+        val isNamed = matches.any { it.label != section.label }
+        item(key = "section $section") { if (isNamed) SectionTitle(section.label) else Spacer(Modifier.height(PaneGap)) }
+        val rounds = matches.groupBy { it.round }.entries.sortedByDescending { it.key }
+        items(rounds, key = { "round $section ${it.key}" }) { (_, round) -> Round(contest, round) }
     }
     if (!bracket.isOver && event.format.usedKinds.any { event.format.rule(it).source.usesPool }) {
         val missing = event.format.usedKinds.firstNotNullOfOrNull { kind -> contest.lackOf(event.format.rule(kind))?.let { "${kind.label}：$it" } }
-        item(key = "pool") { Block(Modifier.padding(top = 20.dp)) { PoolItem(contest, missing) } }
+        item(key = "pool") { Block(Modifier.padding(top = 24.dp)) { PoolItem(contest, missing) } }
     }
     item(key = "format") { Note(event.format.summary, Modifier.padding(top = 28.dp)) }
 }
 
+/** How much of the current part of the event has been played. */
 @Composable
-private fun Places(contest: Contest, bracket: Bracket) {
+private fun Progress(event: Event, bracket: Bracket) {
     val p = Mai.palette
-    // Those of the junior bracket have longer names.
-    val width = if (bracket.places.all { it.first.length == 2 }) 56.dp else 96.dp
-    Column(Modifier.padding(horizontal = PageMargin).padding(top = 12.dp)) {
-        bracket.places.forEachIndexed { i, (place, player) ->
-            Row(Modifier.padding(top = if (i == 0) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(place, fontSize = 14.sp, color = p.sub, modifier = Modifier.width(width))
-                FlexText(contest.nameOf(player), if (i == 0) 34.sp else 20.sp, p.ink, FontWeight.Bold)
-            }
+    val real = bracket.matches.filterNot { it.isBye }
+    // Swiss rounds are drawn one after the other, and the knockout that follows only once they are over.
+    val current = real.filter { it.section == Section.Groups }.takeIf { all -> all.any { !it.isOver } }
+        ?: real.filter { it.section == Section.Swiss }.let { all -> all.filter { it.round == all.last().round }.takeIf { round -> round.any { !it.isOver } } }
+        ?: real.filterNot { it.section == Section.Groups || it.section == Section.Swiss }
+    val label = when (current.firstOrNull()?.section) {
+        Section.Groups -> "小组赛打完"
+        Section.Swiss -> "瑞士轮第 ${current.first().round}/${event.format.swissRounds} 轮打完"
+        else -> "淘汰赛打完"
+    }
+    val done = current.count { it.isOver }
+    Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp)) {
+        Text(label, fontSize = 14.sp, color = p.sub)
+        Row(verticalAlignment = Alignment.Bottom) {
+            RollingNum("$done", 46.sp, Modifier.opticalStart(46.sp))
+            Num("/${current.size}", 24.sp, Modifier.padding(start = 3.dp, bottom = 5.dp), color = p.sub)
+            Text("场", fontSize = 15.sp, color = p.sub, modifier = Modifier.padding(start = 5.dp, bottom = 9.dp))
         }
+        Ruler(done / current.size.coerceAtLeast(1).toFloat(), lightColor(), Modifier.padding(top = 10.dp))
     }
 }
 
+/** The winner, and below those who came next. */
 @Composable
-private fun Table(contest: Contest, table: List<Standing>, cut: Int) {
+private fun Places(contest: Contest, bracket: Bracket) {
     val p = Mai.palette
-    Block {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            table.forEachIndexed { i, one ->
-                val color = if (cut == 0 || i < cut) p.ink else p.sub
-                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Num("${i + 1}", 16.sp, Modifier.width(30.dp), color = color)
-                    Text(contest.nameOf(one.player), fontSize = 15.sp, color = color, maxLines = 1, modifier = Modifier.weight(1f))
-                    Text("${one.points} 胜 ${one.losses} 负", fontSize = 14.sp, color = p.sub)
+    val first = bracket.places.first()
+    Column(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp)) {
+        Text(first.first, fontSize = 14.sp, color = p.sub)
+        Text(contest.nameOf(first.second), fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    val rest = bracket.places.drop(1)
+    if (rest.isEmpty()) return
+    // Those of the junior bracket have longer names.
+    val width = if (rest.all { it.first.length == 2 }) 56.dp else 96.dp
+    Block(Modifier.padding(top = 16.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+            rest.forEach { (place, player) ->
+                Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(place, fontSize = 14.sp, color = p.sub, modifier = Modifier.width(width))
+                    FlexText(contest.nameOf(player), 18.sp, p.ink, FontWeight.Bold)
                 }
             }
         }
@@ -296,22 +424,71 @@ private fun Table(contest: Contest, table: List<Standing>, cut: Int) {
 }
 
 @Composable
-private fun MatchBlock(contest: Contest, match: Match) {
+private fun Table(contest: Contest, table: List<Standing>, cut: Int, title: String? = null) {
+    val p = Mai.palette
+    Block {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            if (title != null) Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.sub, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+            table.forEachIndexed { i, one ->
+                if (cut in 1..i && i == cut) Cut("前 $cut 名晋级")
+                val color = if (cut == 0 || i < cut) p.ink else p.sub
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Num("${i + 1}", 17.sp, Modifier.width(30.dp), color = color)
+                    Row(Modifier.weight(1f).padding(end = 12.dp)) { FlexText(contest.nameOf(one.player), 15.sp, color, FontWeight.Medium) }
+                    Text("${one.points} 胜 ${one.losses} 负", fontSize = 14.sp, color = p.sub)
+                }
+            }
+        }
+    }
+}
+
+/** A match that can be played, the two facing each other, with the songs settled so far. */
+@Composable
+private fun OpenMatch(contest: Contest, event: Event, match: Match) {
     val navigator = LocalNavigator.current
     val p = Mai.palette
-    Block(Modifier.padding(bottom = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable(enabled = match.isReady || match.result != null, role = Role.Button) { navigator.push(Route.ContestMatch(match.id)) }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(match.label, fontSize = 13.sp, color = p.sub)
-                SideLine(contest, match, match.a, match.result?.scoreA, Modifier.padding(top = 6.dp))
-                SideLine(contest, match, match.b, match.result?.scoreB, Modifier.padding(top = 4.dp))
+    val songs = event.songsOf(match)
+    Pane({ navigator.push(Route.ContestMatch(match.id)) }, Modifier.padding(horizontal = PageMargin).padding(bottom = PaneGap)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(match.label, fontSize = 13.sp, color = p.sub, modifier = Modifier.weight(1f))
+            Chevron()
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { FitText(contest.nameOf(match.a), 20.sp, p.ink) }
+            Num("VS", 15.sp, Modifier.padding(horizontal = 12.dp), color = lightColor())
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { FitText(contest.nameOf(match.b), 20.sp, p.ink) }
+        }
+        if (songs.any { it != null }) {
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { songs.forEach { Jacket(it?.songId, 44.dp) } }
+        }
+    }
+}
+
+/** The matches of one round, one below the other. */
+@Composable
+private fun Round(contest: Contest, matches: List<Match>) {
+    val navigator = LocalNavigator.current
+    Block(Modifier.padding(bottom = PaneGap)) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            matches.forEach { match ->
+                // Nothing to tell yet but that it is going to be.
+                if (match.a.player == null && match.b.player == null) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(match.label, fontSize = 15.sp, color = Mai.palette.ink, modifier = Modifier.weight(1f))
+                        Text("待定", fontSize = 15.sp, color = Mai.palette.faint)
+                    }
+                    return@forEach
+                }
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clickable(enabled = match.result != null, role = Role.Button) { navigator.push(Route.ContestMatch(match.id)) }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(match.label, fontSize = 13.sp, color = Mai.palette.sub)
+                    SideLine(contest, match, match.a, match.result?.scoreA, Modifier.padding(top = 5.dp))
+                    SideLine(contest, match, match.b, match.result?.scoreB, Modifier.padding(top = 3.dp))
+                }
             }
-            if (match.isReady) Chevron(Modifier.padding(start = 12.dp))
         }
     }
 }
@@ -351,10 +528,11 @@ private fun rememberNow(): Instant {
     return now
 }
 
-private fun Duration.label(): String = toComponents { days, hours, minutes, _, _ ->
+/** The two largest units there are any of, as numbers with their names. */
+private fun Duration.parts(): List<Pair<String, String>> = toComponents { days, hours, minutes, _, _ ->
     when {
-        days > 0 -> "$days 天 $hours 小时"
-        hours > 0 -> "$hours 小时 $minutes 分"
-        else -> "${minutes.coerceAtLeast(1)} 分钟"
+        days > 0 -> listOf("$days" to "天", "$hours" to "小时")
+        hours > 0 -> listOf("$hours" to "小时", "$minutes" to "分")
+        else -> listOf("${minutes.coerceAtLeast(1)}" to "分钟")
     }
 }

@@ -122,6 +122,8 @@ fun LevelProgressScreen() {
 private fun Picker(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 2).coerceAtLeast(0))
     LazyRow(
+        // In landscape it ends in the middle of the light.
+        modifier = Modifier.fadingSides(PageMargin),
         state = state,
         contentPadding = PaddingValues(horizontal = PageMargin),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -94,7 +94,7 @@ fun ScoresScreen() {
                     Floor(list, Best50.size(showNew), modifier, onSuggest = if (of == BestOf.All) ({ navigator.push(Route.Suggestions) }) else null)
                 }
                 stickyHeader(key = "halves") {
-                    Row(Modifier.fillMaxWidth().background(Mai.palette.page).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().pageBackground().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).padding(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             TotalTab("旧版本", best.oldTotal, !showNew) { showNew = false }
                             TotalTab("新版本", best.newTotal, showNew) { showNew = true }
@@ -142,7 +142,7 @@ private fun RecordRow(position: Int, record: Record, song: Song?, modifier: Modi
         Column(Modifier.weight(1f)) {
             Row { FlexText(song?.title ?: record.title, 15.sp, p.ink, FontWeight.SemiBold) }
             Spacer(Modifier.height(5.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.shrinkToFit(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DifficultyTag(formatDs(record.ds), record.difficulty)
                 Achievement(record.achievements, 15.sp)
             }

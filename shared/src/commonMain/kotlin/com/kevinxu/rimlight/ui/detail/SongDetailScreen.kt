@@ -60,19 +60,9 @@ import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import kotlin.math.abs
 
-/** Sheet of glass with a heading. */
 @Composable
-private fun Section(title: String, trailing: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Block(Modifier.padding(top = PaneGap)) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Mai.palette.sub, modifier = Modifier.weight(1f))
-                if (trailing != null) Num(trailing, 14.sp, color = Mai.palette.sub)
-            }
-            content()
-        }
-    }
-}
+private fun Section(title: String, trailing: String? = null, content: @Composable ColumnScope.() -> Unit) =
+    TitledBlock(title, Modifier.padding(top = PaneGap), trailing, content = content)
 
 /** What is left empty of a bar: the fill of other pages is hard to see on glass. */
 @Composable

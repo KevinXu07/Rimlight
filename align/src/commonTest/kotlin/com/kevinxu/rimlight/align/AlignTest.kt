@@ -53,6 +53,21 @@ class AlignTest {
     }
 
     @Test
+    fun loudnessFollowsTheSound() {
+        // One second each of silence, a quiet tone and one three times as loud, and a bit more.
+        val sound = FloatArray(RATE * 3 + 100) { i -> sin(2 * PI * 440 * i / RATE).toFloat() * listOf(0f, 0.3f, 0.9f, 0.9f)[i / RATE] }
+        val levels = loudness(sound)
+        assertEquals(3 * LOUDNESS_RATE + 1, levels.size)
+        assertTrue(levels.all { it in 0f..1f })
+        assertEquals(0f, levels.first())
+        assertEquals(1f / 3, levels[LOUDNESS_RATE + 1], 0.02f)
+        assertEquals(1f, levels[2 * LOUDNESS_RATE + 1], 0.02f)
+        // Nothing to be heard is not the same as everything being as loud as it gets.
+        assertTrue(loudness(FloatArray(RATE)).all { it == 0f })
+        assertEquals(emptyList(), loudness(FloatArray(0)))
+    }
+
+    @Test
     fun mixesMusicIn() {
         val original = Samples(1000, 1, ShortArray(6000) { 8192 })
         val music = Samples(1000, 2, ShortArray(2000) { if (it % 2 == 0) 16384 else -16384 })

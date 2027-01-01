@@ -1,7 +1,6 @@
 package com.kevinxu.rimlight.ui.scores
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -12,7 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,7 +55,7 @@ fun SuggestionsScreen() {
             line("goal") { Goal(found.total, plan) }
             stickyHeader(key = "tabs") {
                 Row(
-                    Modifier.fillMaxWidth().background(Mai.palette.page).padding(horizontal = PageMargin).padding(top = 6.dp),
+                    Modifier.fillMaxWidth().pageBackground().padding(horizontal = PageMargin).padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     TotalTab("打过的", found.played.charts.size, !showUnplayed) { showUnplayed = false }
@@ -67,18 +68,14 @@ fun SuggestionsScreen() {
                 }
                 return@LazyVerticalGrid
             }
-            line("basis") {
-                Text(
-                    "参考你在相近难度的成绩，把握大、涨分多的在前",
-                    fontSize = 13.sp,
-                    color = Mai.palette.sub,
-                    modifier = Modifier.padding(horizontal = PageMargin).padding(top = 14.dp, bottom = 6.dp),
-                )
-            }
-            items(plan.charts, key = { "${it.song.id}-${it.chart.index}" }, contentType = { "chart" }) { suggestion ->
-                SuggestionRow(suggestion, Modifier.animateItem()) {
-                    navigator.push(Route.SongDetail(suggestion.song.id, suggestion.chart.index))
-                }
+            val first = plan.charts.take(GOAL_SIZE)
+            val rest = plan.charts.drop(GOAL_SIZE)
+            val open = { it: Suggestion -> navigator.push(Route.SongDetail(it.song.id, it.chart.index)) }
+            line("first $showUnplayed") { First(first, open) }
+            if (rest.isEmpty()) return@LazyVerticalGrid
+            line("rest") { SectionTitle("还可以打", trailing = "${rest.size}") }
+            items(rest, key = { "${it.song.id}-${it.chart.index}" }, contentType = { "chart" }) { suggestion ->
+                SuggestionRow(suggestion, Modifier.animateItem(), Mai.palette.ink) { open(suggestion) }
             }
         }
     }
@@ -91,31 +88,63 @@ private fun Goal(total: Int, plan: Plan) {
     val count = plan.charts.size.coerceAtMost(GOAL_SIZE)
     Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 8.dp, bottom = 10.dp)) {
         Text(if (count == 0) "当前总分" else "打成前 $count 首，总分", fontSize = 15.sp, color = p.sub)
-        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Num("$total", 30.sp, Modifier.opticalStart(30.sp), color = if (count == 0) p.ink else p.sub)
-            if (count > 0) {
+        Row(Modifier.padding(top = 4.dp).shrinkToFit(), verticalAlignment = Alignment.CenterVertically) {
+            if (count == 0) {
+                Num("$total", 44.sp, Modifier.opticalStart(44.sp))
+            } else {
+                Num("$total", 26.sp, Modifier.opticalStart(26.sp), color = p.sub)
                 Text("→", fontSize = 20.sp, color = p.sub, modifier = Modifier.padding(horizontal = 12.dp))
-                RollingNum("${plan.totalAfter}", 30.sp)
+                RollingNum("${plan.totalAfter}", 44.sp)
             }
         }
     }
 }
 
+/** The ones to begin with, which the goal above is made of. */
 @Composable
-private fun SuggestionRow(suggestion: Suggestion, modifier: Modifier, onClick: () -> Unit) {
+private fun First(charts: List<Suggestion>, onOpen: (Suggestion) -> Unit) {
+    val color = lightColor()
+    val columns = rowColumns()
+    TitledBlock("先打这 ${charts.size} 首", Modifier.padding(top = 14.dp), toEdges = true) {
+        Text(
+            "参考你在相近难度的成绩，把握大、涨分多的在前",
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = Mai.palette.sub,
+            modifier = Modifier.padding(horizontal = PaneMargin).padding(bottom = 6.dp),
+        )
+        charts.chunked(columns).forEach { row ->
+            Row {
+                row.forEach { SuggestionRow(it, Modifier.weight(1f), color, margin = PaneMargin, cover = 68.dp) { onOpen(it) } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** [color] is that of what there is to gain. */
+@Composable
+private fun SuggestionRow(
+    suggestion: Suggestion,
+    modifier: Modifier,
+    color: Color,
+    margin: Dp = PageMargin,
+    cover: Dp = 52.dp,
+    onClick: () -> Unit,
+) {
     val p = Mai.palette
     val target = suggestion.target
     val record = suggestion.record
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = PageMargin, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = margin, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SongCover(suggestion.song, Modifier.size(52.dp))
+        SongCover(suggestion.song, Modifier.size(cover))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row { FlexText(suggestion.song.title, 15.sp, p.ink, FontWeight.SemiBold) }
             Spacer(Modifier.height(5.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.shrinkToFit(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 DifficultyTag(formatDs(suggestion.chart.ds), suggestion.chart.difficulty)
                 if (record != null) Achievement(record.achievements, 15.sp) else Text("没打过", fontSize = 14.sp, color = p.sub)
                 Text("→", fontSize = 13.sp, color = p.sub)
@@ -124,7 +153,7 @@ private fun SuggestionRow(suggestion: Suggestion, modifier: Modifier, onClick: (
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Num("+${suggestion.gain}", 22.sp)
+            Num("+${suggestion.gain}", 22.sp, color = color)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (record == null) "预计 " else "差 ", fontSize = 11.sp, color = p.sub)

@@ -30,7 +30,6 @@ import com.kevinxu.rimlight.data.model.Shortfall
 import com.kevinxu.rimlight.data.model.Standing
 import com.kevinxu.rimlight.data.model.Strengths
 import com.kevinxu.rimlight.ui.components.*
-import com.kevinxu.rimlight.ui.home.boardLight
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.theme.Mai
@@ -89,7 +88,7 @@ internal fun StandingList(title: String, content: LazyGridScope.(line: Line) -> 
 @Composable
 fun ShortScreen(by: Shortfall) {
     val analysis by LocalAppGraph.current.analysis.collectAsStateWithLifecycle()
-    val color = boardLight().color
+    val color = lightColor()
     StandingList(by.title) { line ->
         val strengths = (analysis as? Analysis.Done)?.strengths ?: return@StandingList
         val charts = strengths.shortBy[by].orEmpty()
@@ -127,10 +126,10 @@ internal fun LazyGridScope.shortGroups(strengths: Strengths, line: Line) {
 private fun ShortGroup(by: Shortfall, charts: List<Standing>) {
     val p = Mai.palette
     val navigator = LocalNavigator.current
-    Column(Modifier.padding(bottom = 14.dp)) {
+    Block(Modifier.padding(top = 4.dp, bottom = PaneGap - 4.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.push(Route.Short(by)) }
-                .heightIn(min = 44.dp).padding(horizontal = PageMargin),
+                .heightIn(min = 52.dp).padding(horizontal = PaneMargin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(by.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink)
@@ -140,15 +139,15 @@ private fun ShortGroup(by: Shortfall, charts: List<Standing>) {
         }
         if (isWide()) {
             // One full row in line with the rest of the page; the others are a tap away.
-            val fit = ((pageWidth() - PageMargin * 2 + JacketGap) / (JacketSize * 1.15f + JacketGap)).toInt()
-            Row(Modifier.padding(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(JacketGap)) {
+            val fit = ((pageWidth() - PageMargin * 2 - PaneMargin * 2 + JacketGap) / (JacketSize * 1.15f + JacketGap)).toInt()
+            Row(Modifier.padding(horizontal = PaneMargin).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(JacketGap)) {
                 repeat(fit) { index ->
                     val slot = Modifier.weight(1f)
                     charts.getOrNull(index)?.let { ShortJacket(it, slot) } ?: Spacer(slot)
                 }
             }
         } else LazyRow(
-            contentPadding = PaddingValues(horizontal = PageMargin),
+            contentPadding = PaddingValues(start = PaneMargin, end = PaneMargin, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(JacketGap),
         ) {
             items(charts.take(SAMPLE), key = { it.key }) { ShortJacket(it, Modifier.width(JacketSize)) }

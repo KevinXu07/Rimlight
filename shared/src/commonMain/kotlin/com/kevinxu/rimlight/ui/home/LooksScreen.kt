@@ -49,23 +49,23 @@ fun LooksScreen() {
         if (isWide()) {
             Row(Modifier.fillMaxWidth().weight(1f).padding(pagePadding()).padding(start = PageMargin)) {
                 Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                    PlayerHeader(Modifier.fillMaxWidth())
+                    PlayerHeader(Modifier.fillMaxWidth().clip(PaneShape))
                     ChoiceFlow(Modifier.padding(top = 14.dp)) { tabs() }
                 }
                 key(look) { Looks(look, Modifier.weight(1f), PaddingValues(start = PageMargin, end = PageMargin, top = 8.dp, bottom = subPageBottom())) }
             }
         } else {
-            PlayerHeader(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp).fillMaxWidth())
+            PlayerHeader(Modifier.padding(horizontal = PageMargin).padding(top = 8.dp).fillMaxWidth().clip(PaneShape))
             // Six are a little too wide for a phone.
             val scroll = rememberScrollState()
             LaunchedEffect(look) {
                 if (look == Look.entries.last()) scroll.animateScrollTo(scroll.maxValue) else if (look == Look.entries.first()) scroll.animateScrollTo(0)
             }
             Row(
-                Modifier.padding(top = 14.dp, bottom = 10.dp).horizontalScroll(scroll).padding(horizontal = PageMargin),
+                Modifier.padding(top = 14.dp).horizontalScroll(scroll).padding(horizontal = PageMargin),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) { tabs() }
-            key(look) { Looks(look, Modifier.weight(1f), PaddingValues(start = PageMargin, end = PageMargin, top = 2.dp, bottom = subPageBottom())) }
+            key(look) { Looks(look, Modifier.weight(1f).fadingTop(), PaddingValues(start = PageMargin, end = PageMargin, top = 16.dp, bottom = subPageBottom())) }
         }
     }
 }

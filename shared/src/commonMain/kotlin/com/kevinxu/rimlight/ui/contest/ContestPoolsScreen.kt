@@ -59,8 +59,8 @@ private fun PoolBlock(pool: SongPool) {
     val hardest = remember(pool, library) {
         library?.run { pool.songs.sortedByDescending { it.ds }.mapNotNull { byId[it.songId] }.distinct().take(JACKETS) }
     }
-    Block(Modifier.padding(top = 10.dp)) {
-        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.push(Route.ContestPool(pool.id)) }.padding(16.dp)) {
+    Block(Modifier.padding(top = PaneGap)) {
+        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { navigator.push(Route.ContestPool(pool.id)) }.padding(horizontal = 18.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).padding(end = 12.dp)) { FlexText(pool.name, 17.sp, p.ink, FontWeight.Bold) }
                 if (pool.songs.isNotEmpty()) Num("${pool.songs.size}", 17.sp, Modifier.padding(end = 8.dp), color = p.sub)

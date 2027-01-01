@@ -37,8 +37,8 @@ import com.kevinxu.rimlight.ui.theme.OnGlow
 import kotlin.math.roundToInt
 
 /*
- * Pages with light behind them. It comes from a picture: the board of the player on the main pages, the jacket on the
- * page of a song.
+ * Pages with light behind them. It comes from a picture: the board of the player on the main pages and those of tools,
+ * the jacket on the page of a song.
  */
 
 /** What a picture casts on the page: its strongest [color], fit for text, and its [glow]. */
@@ -86,6 +86,11 @@ private class Backlight(val drawn: GraphicsLayer) {
 }
 
 private val LocalBacklight = compositionLocalOf<Backlight?> { null }
+private val LocalLight = compositionLocalOf<Light?> { null }
+
+/** The color of the light on this [LitPage], to mark things with. */
+@Composable
+internal fun lightColor(): Color = LocalLight.current?.color ?: Mai.palette.ink
 
 /** Page with a [light] behind it that stays where it is while the page scrolls. */
 @Composable
@@ -100,7 +105,7 @@ internal fun LitPage(light: Light, content: @Composable () -> Unit) {
                 drawLayer(layer)
             },
         )
-        CompositionLocalProvider(LocalBacklight provides backlight) { OnGlow(content) }
+        CompositionLocalProvider(LocalBacklight provides backlight, LocalLight provides light) { OnGlow(content) }
     }
 }
 

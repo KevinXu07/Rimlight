@@ -32,13 +32,21 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -47,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.kevinxu.rimlight.data.model.ChartType
 import com.kevinxu.rimlight.data.model.Difficulty
 import com.kevinxu.rimlight.ui.theme.Mai
+import com.kevinxu.rimlight.ui.theme.OnGlass
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
@@ -64,10 +73,10 @@ fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = clickable(
     onClick = onClick,
 )
 
-/** Text in the numeral face. */
+/** Text in the numeral face. It gets smaller where there is no room for all of it: without its end it would be another number. */
 @Composable
 fun Num(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Mai.palette.ink) {
-    Text(text, modifier, style = Mai.numerals(size, color), maxLines = 1, softWrap = false)
+    Text(text, modifier.shrinkToFit(), style = Mai.numerals(size, color), maxLines = 1, softWrap = false)
 }
 
 /** Number that rolls to its next value like a counter wheel. */
@@ -131,7 +140,7 @@ fun Achievement(value: Double, size: TextUnit, modifier: Modifier = Modifier, co
             append(formatAchievement(value).dropLast(1))
             withStyle(SpanStyle(fontSize = size * 0.62f)) { append(" %") }
         },
-        modifier = modifier,
+        modifier = modifier.shrinkToFit(),
         style = Mai.numerals(size, color),
         maxLines = 1,
         softWrap = false,
@@ -193,7 +202,7 @@ fun Choice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modi
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
             .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, fontSize = 14.sp, color = text, maxLines = 1) }
+    ) { Text(label, fontSize = 14.sp, color = text, maxLines = 1, softWrap = false, modifier = Modifier.shrinkToFit()) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -235,12 +244,12 @@ private val LocalLineMargin = compositionLocalOf { PageMargin }
 /** Solid block that holds lines belonging together. */
 @Composable
 fun Block(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    CompositionLocalProvider(LocalLineMargin provides if (Mai.palette.lit) 18.dp else 16.dp) {
+    val isGlass = Mai.palette.lit
+    CompositionLocalProvider(LocalLineMargin provides if (isGlass) 18.dp else 16.dp) {
         Column(
             modifier.padding(horizontal = PageMargin).fillMaxWidth()
-                .then(if (Mai.palette.lit) Modifier.glass() else Modifier.clip(RoundedCornerShape(10.dp)).background(Mai.palette.fill)),
-            content = content,
-        )
+                .then(if (isGlass) Modifier.glass() else Modifier.clip(RoundedCornerShape(10.dp)).background(Mai.palette.fill)),
+        ) { if (isGlass) OnGlass { content() } else content() }
     }
 }
 
@@ -413,6 +422,43 @@ fun EmptyNote(title: String, modifier: Modifier = Modifier, message: String? = n
 @Composable
 fun RowScope.FlexText(text: String, size: TextUnit, color: Color, weight: FontWeight? = null) {
     Text(text, fontSize = size, color = color, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+}
+
+/**
+ * Draws what is wider than its place smaller instead of cutting it off, down to [least] of its size. For numbers, which
+ * would be wrong ones without their end, and for names.
+ */
+fun Modifier.shrinkToFit(least: Float = 0.55f): Modifier = this then ShrinkToFit(least)
+
+private data class ShrinkToFit(val least: Float) : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val room = constraints.maxWidth
+        val widest = if (room == Constraints.Infinity) room else (room / least).toInt()
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widest))
+        val scale = if (placeable.width > room) room / placeable.width.toFloat() else 1f
+        val width = (placeable.width * scale).roundToInt().coerceIn(constraints.minWidth, room)
+        val shrunk = (placeable.height * scale).roundToInt()
+        val height = shrunk.coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(width, height) {
+            if (scale == 1f) placeable.place(0, 0)
+            else placeable.placeWithLayer(0, (height - shrunk) / 2) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+        }
+    }
+
+    // Left to work this out by itself, it would take the text to be as wide as it may get, and so half as high.
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.minIntrinsicHeight(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(Constraints.Infinity)
+}
+
+/** A name on a single line, smaller than [size] where it would not fit. */
+@Composable
+fun FitText(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier) {
+    Text(text, modifier.shrinkToFit(), color = color, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Thin bar filled to [fraction]. */

@@ -2,13 +2,10 @@ package com.kevinxu.rimlight.ui.contest
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -235,7 +232,7 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
                     if (photos.hasCamera) QuietButton("拍成绩页", { read(PhotoOrigin.Camera) }, Modifier.weight(1f), busy = reading == PhotoOrigin.Camera)
                     QuietButton("从相册选", { read(PhotoOrigin.Album) }, Modifier.weight(1f), busy = reading == PhotoOrigin.Album)
                 }
-                if (draft.total == null) Note("机台上「比赛成绩」到「总计分数」要拍全。只在手机上识别。", Modifier.padding(top = 10.dp))
+                if (draft.total == null) Note("从「比赛成绩」拍到「总计分数」，只在手机上识别", Modifier.padding(top = 10.dp))
             }
         }
         val flaws = if (isStrict) contest.flaws(player ?: 0, target, draft.lines.map { it.toEntry() }, at) else emptyList()
@@ -263,13 +260,15 @@ fun ContestEntryScreen(route: Route.ContestEntry) {
 @Composable
 private fun EntryLine(index: Int, line: Line, flaws: List<Flaw>, onSong: () -> Unit, onRemove: (() -> Unit)?) {
     val song = line.song
-    Column(Modifier.padding(top = if (index == 0) 14.dp else 22.dp)) {
+    Block(Modifier.padding(top = if (index == 0) 16.dp else PaneGap)) {
         if (line.picture != null) PagePicture(line.picture, "第 ${index + 1} 首在成绩页上的样子")
         SongLine(
             song?.id,
             song?.shownTitle ?: line.title.ifEmpty { "选择曲目" },
             onSong,
-            trailing = onRemove?.let { { RemoveButton("去掉第 ${index + 1} 首", it) } },
+            Modifier.padding(top = 6.dp),
+            margin = 18.dp,
+            trailing = onRemove?.let { { RemoveButton("去掉第 ${index + 1} 首", onClick = it) } },
         ) {
             if (song != null) {
                 TypeMark(song.type)
@@ -278,11 +277,11 @@ private fun EntryLine(index: Int, line: Line, flaws: List<Flaw>, onSong: () -> U
                 FlexText(if (line.title.isEmpty()) "点这里从曲库里找" else "有 ${ChartType.SD.name} 和 ${ChartType.DX.name} 两版，点这里选", 13.sp, Mai.palette.sub)
             }
         }
-        Row(Modifier.padding(horizontal = PageMargin).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(Modifier.padding(horizontal = 18.dp).padding(top = 4.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             NumberField(line.rate, { line.rate = it.onlyRate() }, "达成率", "100.0000", Modifier.weight(3f), size = 24.sp, decimal = true)
             NumberField(line.dx, { line.dx = it.filter(Char::isDigit).take(5) }, "DX 分数", "0", Modifier.weight(2f), size = 24.sp)
         }
-        if (flaws.isNotEmpty()) Note(flaws.joinToString("，") { it.message }, Modifier.padding(top = 8.dp), color = Mai.palette.alert)
+        if (flaws.isNotEmpty()) Text(flaws.joinToString("，") { it.message }, fontSize = 14.sp, lineHeight = 21.sp, color = Mai.palette.alert, modifier = Modifier.padding(horizontal = 18.dp).padding(bottom = 16.dp))
     }
 }
 
@@ -290,12 +289,13 @@ private fun EntryLine(index: Int, line: Line, flaws: List<Flaw>, onSong: () -> U
 @Composable
 private fun Total(total: PageTotal, draft: Draft) {
     val doubts = draft.doubts()
-    Column(Modifier.padding(top = 26.dp)) {
+    Block(Modifier.padding(top = 20.dp)) {
         PagePicture(total.picture, "成绩页上的总计")
+        val line = Modifier.padding(horizontal = 18.dp).padding(top = 12.dp)
         if (doubts.isEmpty()) {
-            Note("和总计对得上", Modifier.padding(top = 10.dp))
+            Text("和总计对得上", fontSize = 14.sp, color = Mai.palette.sub, modifier = line.padding(bottom = 16.dp))
         } else {
-            doubts.forEach { Note(it, Modifier.padding(top = 10.dp), color = Mai.palette.alert) }
+            doubts.forEach { Text(it, fontSize = 14.sp, lineHeight = 21.sp, color = Mai.palette.alert, modifier = line) }
             ToggleItem("对照照片核对过了", draft.isChecked, { draft.isChecked = it }, Modifier.padding(top = 4.dp), note = "上面填的就是机台上的成绩")
         }
     }
@@ -307,6 +307,6 @@ private fun PagePicture(picture: ImageBitmap, description: String) {
         picture,
         contentDescription = description,
         contentScale = ContentScale.FillWidth,
-        modifier = Modifier.padding(horizontal = PageMargin).fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height).clip(RoundedCornerShape(10.dp)),
+        modifier = Modifier.fillMaxWidth().aspectRatio(picture.width.toFloat() / picture.height),
     )
 }

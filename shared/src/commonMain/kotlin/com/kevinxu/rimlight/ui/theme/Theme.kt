@@ -26,7 +26,7 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 /**
  * The interface itself is black, white and gray. Color is reserved for data: a [Tone] always means a
  * difficulty. Only what lies behind some pages has others: those of the board the player has chosen on the main
- * pages, those of the jacket on the page of a song. See [OnGlow].
+ * pages and those of tools, those of the jacket on the page of a song. See [OnGlow].
  */
 @Immutable
 data class Palette(
@@ -143,6 +143,13 @@ private fun miuixColors(p: Palette): Colors {
 fun OnGlow(content: @Composable () -> Unit) {
     val palette = Mai.palette
     CompositionLocalProvider(LocalPalette provides remember(palette) { palette.lit() }, content)
+}
+
+/** For [content] on a sheet of glass, where what is white on the page itself would hardly show. */
+@Composable
+fun OnGlass(content: @Composable () -> Unit) {
+    val palette = Mai.palette
+    CompositionLocalProvider(LocalPalette provides remember(palette) { palette.copy(fill = palette.ink.copy(alpha = if (palette.dark) 0.1f else 0.07f)) }, content)
 }
 
 /** For what a page on a colored background opens above itself. */
