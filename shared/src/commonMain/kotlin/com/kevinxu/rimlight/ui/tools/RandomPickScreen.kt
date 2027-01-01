@@ -60,8 +60,9 @@ import kotlin.math.sign
 /** How many different jackets go by. */
 internal const val DECK = 16
 
-/** How many are in sight on either side of the one in the middle. */
-private const val AROUND = 2
+/** How many can be in sight on either side of the one in the middle. It takes a low and wide window for all of them. */
+private const val AROUND = 4
+private val JacketGap = 12.dp
 
 /** How many draws to remember, so that songs do not come up again right away. */
 private const val MEMORY = 40
@@ -188,8 +189,10 @@ fun RandomPickScreen(from: PickSource? = null) {
         SubPageFrame("随机选曲") {
             if (isWide()) {
                 Row(Modifier.fillMaxWidth().weight(1f).padding(pagePadding(BoardWidth))) {
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                        covers((height - 270.dp).coerceIn(96.dp, 320.dp), Modifier.fadingSides())
+                    // With room to spare it begins where the rules do.
+                    val isTall = height >= 600.dp
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = if (isTall) Arrangement.Top else Arrangement.Center) {
+                        covers((height - 270.dp).coerceIn(96.dp, 320.dp), Modifier.padding(top = if (isTall) 8.dp else 0.dp).fadingSides())
                         result(Modifier.padding(top = 14.dp))
                         button(Modifier.padding(top = 12.dp, bottom = subPageBottom() - 12.dp))
                     }
@@ -272,8 +275,10 @@ internal fun Covers(reel: Reel, shown: SongHit?, size: Dp, onOpen: () -> Unit) {
     val middle by remember { derivedStateOf { floor(reel.position).toInt() } }
     // The others step back once the reel stands still.
     val still by animateFloatAsState(if (reel.rolling) 0f else 1f, tween(if (reel.rolling) 160 else 420), label = "reelStill")
-    Box(Modifier.fillMaxWidth().height(size).clipToBounds(), contentAlignment = Alignment.Center) {
-        for (index in middle - AROUND..middle + AROUND + 1) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(size).clipToBounds(), contentAlignment = Alignment.Center) {
+        // As many as it takes to the edges, and no more than that.
+        val around = ceil((maxWidth / 2 + size * 0.3f) / (size * 0.8f + JacketGap)).toInt().coerceIn(1, AROUND)
+        for (index in middle - around..middle + around + 1) {
             val song = reel.slots.getOrNull(index) ?: continue
             key(index) {
                 SongCover(
@@ -285,7 +290,7 @@ internal fun Covers(reel: Reel, shown: SongHit?, size: Dp, onOpen: () -> Unit) {
                         scaleX = scale
                         scaleY = scale
                         // Jackets are smaller off the middle, and have to move up for the gaps to stay the same.
-                        val step = this.size.width * 0.8f + 12.dp.toPx()
+                        val step = this.size.width * 0.8f + JacketGap.toPx()
                         translationX = away.sign * (near * this.size.width * 0.1f) + away * step
                         // Nor does the one in the middle stand out when it has not been drawn.
                         alpha = 1f - near * 0.25f - (if (shown == null) 0.6f - near * 0.25f else near * 0.35f) * still

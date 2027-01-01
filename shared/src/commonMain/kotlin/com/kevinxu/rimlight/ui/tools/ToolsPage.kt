@@ -1,10 +1,13 @@
 package com.kevinxu.rimlight.ui.tools
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -12,10 +15,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kevinxu.rimlight.LocalAppGraph
 import com.kevinxu.rimlight.data.model.GOAL_SIZE
+import com.kevinxu.rimlight.data.model.Suggestion
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
 import com.kevinxu.rimlight.ui.navigation.Route
 import com.kevinxu.rimlight.ui.scores.rememberBest50
+import com.kevinxu.rimlight.ui.theme.Mai
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import kotlin.math.roundToInt
 
@@ -52,7 +57,7 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
                     calculators()
                 }
                 isWide() -> Row(board.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PaneGap)) {
-                    Suggested(color, Modifier.weight(1f).fillMaxHeight())
+                    Suggested(color, Modifier.weight(1f).fillMaxHeight(), isTall = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PaneGap)) {
                         pickers()
                         gatherings()
@@ -70,9 +75,9 @@ fun ToolsPage(color: Color, bottomInset: Dp) {
     }
 }
 
-/** Shows the first few charts right away; their jackets say more than a description would. */
+/** Shows the first few charts right away; their jackets say more than a description would. If it [isTall], it has room for the titles. */
 @Composable
-private fun Suggested(color: Color, modifier: Modifier) {
+private fun Suggested(color: Color, modifier: Modifier, isTall: Boolean = false) {
     val navigator = LocalNavigator.current
     val plans by LocalAppGraph.current.plans.collectAsStateWithLifecycle()
     val charts = plans?.played?.charts?.take(GOAL_SIZE)
@@ -89,7 +94,31 @@ private fun Suggested(color: Color, modifier: Modifier) {
                 plans?.let { Num("+${after - it.total}", 20.sp, Modifier.padding(bottom = 4.dp), color = color) }
             }
         }
-        JacketRow(charts?.map { it.song }, GOAL_SIZE, Modifier.padding(top = 12.dp))
+        if (isTall) SuggestedList(charts) else JacketRow(charts?.map { it.song }, GOAL_SIZE, Modifier.padding(top = 12.dp))
+    }
+}
+
+/** Spreads over whatever height there is. Null [charts] are still being worked out. */
+@Composable
+private fun ColumnScope.SuggestedList(charts: List<Suggestion>?) {
+    val p = Mai.palette
+    Column(
+        Modifier.padding(top = 12.dp).weight(1f),
+        verticalArrangement = if (charts != null && charts.size < GOAL_SIZE) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween,
+    ) {
+        repeat(charts?.size ?: GOAL_SIZE) { index ->
+            val chart = charts?.get(index)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (chart == null) {
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(4.dp)).background(p.ink.copy(alpha = 0.06f)))
+                } else {
+                    SongCover(chart.song, Modifier.size(32.dp), radius = 4.dp)
+                    Row(Modifier.weight(1f)) { FlexText(chart.song.title, 14.sp, p.ink) }
+                    DifficultyTag(formatDs(chart.chart.ds), chart.chart.difficulty)
+                    Box(Modifier.widthIn(min = 30.dp), contentAlignment = Alignment.CenterEnd) { Num("+${chart.gain}", 15.sp) }
+                }
+            }
+        }
     }
 }
 
