@@ -52,6 +52,9 @@ enum class SongSource(val label: String, val note: String) {
     ;
 
     val usesPool: Boolean get() = this == Pool || this == Picks
+
+    /** Whether the app draws any of the songs. */
+    val isDrawn: Boolean get() = this == Library || usesPool
 }
 
 /** [count] songs for every match of a kind. Any [level] will do if there is none, and the first pool if no [pool] is named. */

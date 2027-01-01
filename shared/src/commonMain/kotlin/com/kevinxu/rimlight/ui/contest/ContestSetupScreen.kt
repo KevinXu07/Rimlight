@@ -2,11 +2,13 @@ package com.kevinxu.rimlight.ui.contest
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,7 +30,9 @@ import com.kevinxu.rimlight.data.model.Song
 import com.kevinxu.rimlight.data.remote.AppJson
 import com.kevinxu.rimlight.ui.components.*
 import com.kevinxu.rimlight.ui.navigation.LocalNavigator
+import com.kevinxu.rimlight.ui.songs.toggle
 import com.kevinxu.rimlight.ui.theme.Mai
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -45,6 +49,7 @@ fun ContestSetupScreen() {
     val editor = rememberContestEditor()
     val contest by graph.contest.contest.collectAsStateWithLifecycle()
     val library by graph.songs.library.collectAsStateWithLifecycle()
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
     var format by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(Format.Presets.first().second) }
     var designated by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(listOf<Designated>()) }
     var length by rememberSaveable { mutableIntStateOf(7) }
@@ -77,7 +82,13 @@ fun ContestSetupScreen() {
                 picking?.let { designate(it, song) }
                 picking = null
             }
-            RuleSheet(ruling, format, contest ?: Contest()) { kind, rule ->
+            RuleSheet(
+                ruling,
+                format,
+                contest ?: Contest(),
+                isBig = { it in settings.bigDraws },
+                onBig = { kind -> graph.settings.update { it.copy(bigDraws = it.bigDraws.toggle(kind)) } },
+            ) { kind, rule ->
                 if (kind == null) ruling = null else format = format.copy(rules = format.rules + (kind to rule))
             }
         },
@@ -211,9 +222,16 @@ private fun StageItems(format: Format, onChange: (Format) -> Unit) {
     }
 }
 
-/** Songs for the matches of one [kind]. [onChange] with null closes it. */
+/** Songs for the matches of one [kind]. [onChange] with null closes it. Whether they are drawn with a show is up to [onBig]. */
 @Composable
-private fun RuleSheet(kind: RoundKind?, format: Format, contest: Contest, onChange: (RoundKind?, SongRule) -> Unit) {
+private fun RuleSheet(
+    kind: RoundKind?,
+    format: Format,
+    contest: Contest,
+    isBig: (RoundKind) -> Boolean,
+    onBig: (RoundKind) -> Unit,
+    onChange: (RoundKind?, SongRule) -> Unit,
+) {
     // Stays while the sheet moves out.
     var latest by remember { mutableStateOf(RoundKind.Early) }
     if (kind != null) latest = kind
@@ -248,6 +266,18 @@ private fun RuleSheet(kind: RoundKind?, format: Format, contest: Contest, onChan
                 Format.Levels.forEach { level ->
                     val count = pool?.songs.orEmpty().count { it.level == level }
                     Choice(if (count == 0) level else "$level × $count", rule.level == level, { change(rule.copy(level = level)) })
+                }
+            }
+            if (rule.source.isDrawn) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 16.dp).toggleable(isBig(latest), role = Role.Switch) { onBig(latest) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text("更有冲击的抽歌动画", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Mai.palette.ink)
+                        Text("曲绘逐个熄灭，剩两首时先出定数", fontSize = 13.sp, color = Mai.palette.sub, modifier = Modifier.padding(top = 3.dp))
+                    }
+                    Switch(checked = isBig(latest), onCheckedChange = null)
                 }
             }
         }

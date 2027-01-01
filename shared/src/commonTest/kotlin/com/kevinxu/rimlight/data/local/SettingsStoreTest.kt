@@ -1,5 +1,6 @@
 package com.kevinxu.rimlight.data.local
 
+import com.kevinxu.rimlight.data.contest.RoundKind
 import com.kevinxu.rimlight.platform.SecretStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,17 @@ class SettingsStoreTest {
         val reopened = open(secrets).settings.value
         assertEquals("tok-1", reopened.token)
         assertEquals(listOf(SavedAccount("me", "pw-1"), SavedAccount("other")), reopened.accounts)
+    }
+
+    @Test
+    fun nothingIsDrawnWithAShowUntilSomebodyAsksForIt() = runTest {
+        // Written before there was a choice.
+        writeLegacyFile()
+        val store = open(FakeSecrets())
+        assertEquals(emptySet(), store.settings.value.bigDraws)
+
+        store.updateAndWait { it.copy(bigDraws = setOf(RoundKind.Final)) }
+        assertEquals(setOf(RoundKind.Final), open(FakeSecrets()).settings.value.bigDraws)
     }
 
     @Test

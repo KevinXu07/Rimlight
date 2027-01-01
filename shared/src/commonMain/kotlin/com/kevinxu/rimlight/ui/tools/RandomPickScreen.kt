@@ -225,6 +225,12 @@ internal class Reel {
         if (middle != null) slots[AROUND] = middle
     }
 
+    /** Stands at [song] without having rolled there. */
+    fun stopAt(song: Song, deck: List<Song>) {
+        position = AROUND.toFloat()
+        fill(deck.filter { it.id != song.id }.ifEmpty { listOf(song) }, song)
+    }
+
     private fun extend(deck: List<Song>, size: Int) {
         while (slots.size < size) slots += deck[slots.size % deck.size]
     }

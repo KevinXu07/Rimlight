@@ -1,5 +1,6 @@
 package com.kevinxu.rimlight.data.local
 
+import com.kevinxu.rimlight.data.contest.RoundKind
 import com.kevinxu.rimlight.data.model.Outfit
 import com.kevinxu.rimlight.data.model.PickRules
 import com.kevinxu.rimlight.data.remote.AppJson
@@ -65,6 +66,8 @@ data class AppSettings(
     val best50Style: Best50Style = Best50Style.Banner,
     /** What was picked for the home page; it goes before the player's own. */
     val outfit: Outfit = Outfit(),
+    /** Matches of a contest whose songs are drawn with a show. */
+    val bigDraws: Set<RoundKind> = emptySet(),
 ) {
     val currentAccount: SavedAccount? get() = accounts.firstOrNull(::isCurrent)
 
